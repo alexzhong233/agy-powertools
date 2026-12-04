@@ -7503,4 +7503,18 @@ test('Settings overviewQuota drawer toggles overviewCodebuddyQuota + monthly lim
   const cycleText = ui.collectText(cycleRow);
   assert.ok(cycleText.includes('期'), `expected cycle label in: ${cycleText}`);
   assert.doesNotMatch(cycleText, /[\u00b7\u2022\u2027\u30fb]/u);
+
+  // 5. Usage formatting omits decimals under 10000 (12.6 -> 13, 2548.49 -> 2548) and abbreviates >= 10000 as k
+  limitInput.props.onBlur({ target: { value: '0' } });
+  assert.deepEqual({ ...changes.at(-1) }, { codebuddyMonthlyCredits: 0 });
+  quotaState = { ...quotaState, todayCredits: 12.6, monthCredits: 2548.49 };
+  ovTree = ui.renderOverviewQuota();
+  const exactText = ui.collectText(ui.find(ovTree, 'agy-overview-quota-codebuddy'));
+  assert.ok(exactText.includes('13') && !exactText.includes('12.6'), `expected rounded integer in: ${exactText}`);
+  assert.ok(exactText.includes('2548') && !exactText.includes('2.5k'), `expected exact 2548 in: ${exactText}`);
+
+  quotaState = { ...quotaState, monthCredits: 12500 };
+  ovTree = ui.renderOverviewQuota();
+  const kText = ui.collectText(ui.find(ovTree, 'agy-overview-quota-codebuddy'));
+  assert.ok(kText.includes('12.5k'), `expected 12.5k in: ${kText}`);
 });
