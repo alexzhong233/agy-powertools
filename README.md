@@ -28,6 +28,8 @@
 </p>
 
 > 通过本机调试接口挂载在 Antigravity 2.0 内部，只读解析本地 SQLite 和 JSONL 会话记录，不修改客户端安装文件，也不打开外部网页。
+>
+> Fork 分支说明：本仓库 [alexzhong233/agy-powertools](https://github.com/alexzhong233/agy-powertools) 基于上游 `beta` 分支跟进维护，额外集成本地 **CodeBuddy CLI** 子智能体后端（含四档权限隔离与工作区写入越界守护），并将应用内自动更新源指向本仓库 GitHub Releases。
 
 ---
 

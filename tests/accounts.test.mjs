@@ -4773,7 +4773,7 @@ test('Powertools Subagents Context Ring, Context/Speed popovers, Codex terminal 
   assert.ok(refreshBtn);
   refreshBtn.props.onClick();
   await new Promise(r => setImmediate(r));
-  assert.deepEqual({ ...listCalls.at(-1) }, { forceCodexCatalog: true });
+  assert.deepEqual({ ...listCalls.at(-1) }, { forceCodexCatalog: true, forceCodebuddyCatalog: true });
 
   // Pick codex::cpa/GPT-6.2-Astra -> keeps 3-column popover open & reveals ONLY its 4 declared levels in right Thinking Level pane!
   ui.find(picker, 'agy-setting-externalWorkerTarget-option-codex::cpa/GPT-6.2-Astra').props.onClick();
@@ -8175,4 +8175,67 @@ test('async account sync reuses a matching slot and passes identity and hash gua
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }
+});
+
+test('ExternalSubagentsSection renders Local CodeBuddy rail, model options, and Thinking Level pane', async () => {
+  const changes = [];
+  const runEffects = [];
+  const codebuddyCatalog = {
+    available: true,
+    path: '/usr/local/bin/codebuddy',
+    version: '2.188.1',
+    source: 'codebuddy-cli',
+    defaultModel: 'step-5',
+    defaultEffort: '',
+    models: [
+      { model: 'step-5', displayName: 'step-5', isDefault: true, supportedReasoningEfforts: [] },
+      { model: 'hy4flash-free', displayName: 'hy4flash-free', isDefault: false, supportedReasoningEfforts: [] }
+    ]
+  };
+  const ui = createPanelHarness(
+    null,
+    {
+      enabled: true,
+      language: 'zh-CN',
+      externalSubagents: true,
+      externalWorkerTarget: '',
+      externalWorkerEffort: '',
+      externalPermission: 'read-only'
+    },
+    {
+      useEffect: fn => runEffects.push(fn),
+      onChange: patch => changes.push(patch),
+      externalWorkers: () => ({ codex: { available: false, models: [] }, codebuddy: codebuddyCatalog, active: [], recent: [] }),
+      listExternalWorkers: async () => ({ ok: true, enabled: true, codex: { available: false, models: [] }, codebuddy: codebuddyCatalog, providers: [], activeWorkers: [], recentWorkers: [] }),
+      betaProviders: () => [],
+      betaProvidersList: async () => ({ ok: true, providers: [] })
+    }
+  );
+  let tree = ui.renderSettings();
+  ui.find(tree, 'agy-settings-cat-beta').props.onClick();
+  tree = ui.renderSettings();
+  for (const fn of runEffects.splice(0)) fn();
+  await new Promise(r => setImmediate(r));
+
+  tree = ui.renderSettings();
+  ui.find(tree, 'agy-setting-externalWorkerTarget').props.onClick();
+  tree = ui.renderSettings();
+  const picker = ui.find(tree, 'agy-external-target-picker');
+  assert.ok(picker);
+  assert.ok(ui.find(picker, 'agy-ext-picker-rail-codebuddy'));
+  assert.ok(ui.find(picker, 'agy-ext-picker-section-codebuddy'));
+  assert.ok(ui.find(picker, 'agy-setting-externalWorkerTarget-option-codebuddy::default'));
+  assert.ok(ui.find(picker, 'agy-setting-externalWorkerTarget-option-codebuddy::step-5'));
+
+  ui.find(picker, 'agy-setting-externalWorkerTarget-option-codebuddy::step-5').props.onClick();
+  assert.deepEqual({ ...changes.at(-1) }, { externalWorkerTarget: 'codebuddy::step-5' });
+
+  tree = ui.renderSettings();
+  const effortPane = ui.find(tree, 'agy-external-effort-pane');
+  assert.ok(effortPane);
+  for (const lvl of ['minimal', 'low', 'medium', 'high', 'xhigh', 'max']) {
+    assert.ok(ui.find(effortPane, `agy-setting-externalWorkerEffort-${lvl}`), `CodeBuddy effort ${lvl} must appear`);
+  }
+  ui.find(effortPane, 'agy-setting-externalWorkerEffort-high').props.onClick();
+  assert.deepEqual({ ...changes.at(-1) }, { externalWorkerEffort: 'high' });
 });

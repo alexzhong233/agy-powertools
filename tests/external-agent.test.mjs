@@ -35,6 +35,7 @@ import {
   resolveEffectivePermission,
   resolveParentConversationId,
   resolveSafeWorkspacePath,
+  runCodebuddyWorker,
   runCodexWorker,
   writeActiveConversationContext
 } from '../lib/external-agent.mjs';
@@ -3876,4 +3877,182 @@ test('Codex grants full access only with opt-in, rechecks the resume ceiling, an
     assert.equal(JSON.parse(readFileSync(sessionPath, 'utf8')).serviceTier, '');
     writeFileSync(settingsPath, JSON.stringify(settings), 'utf8');
   }
+});
+
+test('CodeBuddy CLI orchestration supports lazy probing, ephemeral non-persistence, missing-session-id fail-fast, and boundary violation propagation', async t => {
+  const root = mkdtempSync(join(tmpdir(), 'agy-cb-orch-'));
+  t.after(() => rmSync(root, { recursive: true, force: true }));
+  const dataDir = join(root, 'data');
+  const wsDir = join(root, 'ws');
+  mkdirSync(dataDir, { recursive: true });
+  mkdirSync(wsDir, { recursive: true });
+
+  // Target parsing
+  assert.deepEqual(parseExternalTarget('codebuddy::default'), {
+    kind: 'codebuddy',
+    providerId: 'codebuddy',
+    model: '',
+    isDefault: true,
+    raw: 'codebuddy::default',
+    canonical: 'codebuddy::default'
+  });
+  assert.deepEqual(parseExternalTarget('codebuddy::step-5'), {
+    kind: 'codebuddy',
+    providerId: 'codebuddy',
+    model: 'step-5',
+    isDefault: false,
+    raw: 'codebuddy::step-5',
+    canonical: 'codebuddy::step-5'
+  });
+  assert.equal(parseExternalTarget('codebuddy::-bad').kind, 'invalid');
+
+  // 1. Lazy probing: disabled + non-codebuddy target skips probing CodeBuddy CLI
+  let probeCount = 0;
+  const execCalls = [];
+  let nextExecBehavior = null;
+  const service = createExternalAgentService({
+    dataDir,
+    listCodexModelsFn: async () => ({ available: false, path: '', version: '', source: '', fromPath: false, hasCodexHome: false, defaultModel: '', defaultEffort: '', defaultServiceTier: '', defaultContextWindow: null, models: [] }),
+    listCodebuddyModelsFn: async () => {
+      probeCount += 1;
+      return {
+        available: true,
+        path: '/usr/local/bin/codebuddy',
+        version: '2.188.1',
+        source: 'codebuddy-cli',
+        fromPath: true,
+        defaultModel: 'step-5',
+        models: [{ model: 'step-5', displayName: 'step-5', isDefault: true, supportedReasoningEfforts: [] }]
+      };
+    },
+    runCodebuddyExecFn: async opts => {
+      execCalls.push(opts);
+      if (typeof nextExecBehavior === 'function') {
+        const fn = nextExecBehavior;
+        nextExecBehavior = null;
+        return await fn(opts);
+      }
+      return {
+        ok: true,
+        sessionId: '01a23b4f-774f-7c3e-9879-2e98cca46087',
+        codebuddySessionId: '01a23b4f-774f-7c3e-9879-2e98cca46087',
+        resolvedModel: opts.model || 'step-5',
+        resumeCommand: opts.ephemeral ? '' : 'codebuddy --resume 01a23b4f-774f-7c3e-9879-2e98cca46087',
+        ...(opts.ephemeral ? { ephemeral: true, resumable: false } : {}),
+        text: 'CodeBuddy done',
+        steps: [{ index: 1, thinking: 'Plan', text: 'CodeBuddy done', toolCalls: [] }],
+        usage: { inputTokens: 500, cachedInputTokens: 100, outputTokens: 50, totalTokens: 550 },
+        lastInputTokens: 500,
+        lastCachedTokens: 100,
+        contextWindow: 1000000,
+        speedTps: 42.5,
+        durationMs: 120
+      };
+    }
+  });
+
+  writeFileSync(join(dataDir, 'settings.json'), JSON.stringify({
+    enabled: true,
+    externalSubagents: false,
+    externalWorkerTarget: ''
+  }));
+  const disabledList = await service.listWorkers();
+  assert.equal(probeCount, 0, 'Disabled externalSubagents without explicit request must not probe CodeBuddy CLI');
+  assert.equal(disabledList.codebuddy.available, false);
+
+  // Explicit forceCodebuddyCatalog probes even when disabled
+  const forcedList = await service.listWorkers({ forceCodebuddyCatalog: true });
+  assert.equal(probeCount, 1);
+  assert.equal(forcedList.codebuddy.available, true);
+
+  // Enable and configure full-access
+  writeFileSync(join(dataDir, 'settings.json'), JSON.stringify({
+    enabled: true,
+    externalSubagents: true,
+    externalWorkerTarget: 'codebuddy::step-5',
+    externalWorkerEffort: 'high',
+    externalPermission: 'full-access'
+  }));
+  const enabledList = await service.listWorkers();
+  assert.equal(probeCount, 2);
+  assert.equal(enabledList.configured.backend, 'codebuddy');
+  assert.equal(enabledList.configured.model, 'step-5');
+  assert.equal(enabledList.configured.reasoningEffort, 'high');
+
+  // 2. ask with read-only + disableAllTools
+  const askRes = await service.ask({ prompt: 'Explain this' });
+  assert.equal(askRes.ok, true);
+  assert.equal(askRes.backend, 'codebuddy');
+  assert.equal(execCalls.at(-1).disableAllTools, true);
+  assert.equal(execCalls.at(-1).permission, 'read-only');
+
+  // 3. ephemeral: true writes ZERO session or live status files on disk
+  const ephemRes = await service.runWorker({
+    target: 'codebuddy::step-5',
+    prompt: 'Secret ephemeral prompt',
+    cwd: wsDir,
+    ephemeral: true
+  });
+  assert.equal(ephemRes.ok, true);
+  assert.equal(ephemRes.ephemeral, true);
+  assert.equal(ephemRes.resumable, false);
+  assert.equal(ephemRes.resumeCommand, '');
+  assert.equal(existsSync(join(dataDir, 'external-workers', 'sessions', `${ephemRes.sessionId}.json`)), false, 'ephemeral CodeBuddy run must not write session file');
+  assert.equal(existsSync(join(dataDir, 'external-workers', 'status', `${ephemRes.sessionId}.json`)), false, 'ephemeral CodeBuddy run must not write status file');
+  assert.equal(service.getWorkerStatus().recent.some(r => r.sessionId === ephemRes.sessionId), false);
+
+  // 4. Persisted CodeBuddy run + missing-codebuddy-session-id fail-fast on resume
+  const persistentRes = await service.runWorker({
+    target: 'codebuddy::step-5',
+    prompt: 'Persistent run',
+    cwd: wsDir,
+    permission: 'full-access'
+  });
+  assert.equal(persistentRes.ok, true);
+  assert.equal(persistentRes.effectivePermission, 'full-access');
+  const sessionPath = join(dataDir, 'external-workers', 'sessions', `${persistentRes.sessionId}.json`);
+  assert.equal(existsSync(sessionPath), true);
+
+  // Normal continue passes recorded codebuddySessionId
+  const resumedOk = await service.continueWorker({ sessionId: persistentRes.sessionId, prompt: 'Follow up', cwd: wsDir });
+  assert.equal(resumedOk.ok, true);
+  assert.equal(execCalls.at(-1).sessionId, '01a23b4f-774f-7c3e-9879-2e98cca46087');
+
+  // Strip codebuddySessionId on disk -> must fail with missing-codebuddy-session-id without spawning
+  const saved = JSON.parse(readFileSync(sessionPath, 'utf8'));
+  writeFileSync(sessionPath, JSON.stringify({ ...saved, codebuddySessionId: '' }));
+  const execCountBefore = execCalls.length;
+  const missingIdRes = await service.continueWorker({ sessionId: persistentRes.sessionId, prompt: 'Retry without id', cwd: wsDir });
+  assert.equal(missingIdRes.ok, false);
+  assert.equal(missingIdRes.code, 'missing-codebuddy-session-id');
+  assert.equal(execCalls.length, execCountBefore);
+
+  // Direct runCodebuddyWorker also throws missing-codebuddy-session-id if resumeSession lacks valid ID
+  await assert.rejects(
+    runCodebuddyWorker({
+      target: 'codebuddy::step-5',
+      prompt: 'Resume',
+      cwd: wsDir,
+      resumeSession: { ...saved, codebuddySessionId: '' },
+      listCodebuddyModelsFn: async () => ({ available: true, path: '/usr/local/bin/codebuddy', source: 'codebuddy-cli', fromPath: true, defaultModel: 'step-5', models: [] }),
+      runCodebuddyExecFn: async () => { throw new Error('must not run'); }
+    }),
+    { code: 'missing-codebuddy-session-id' }
+  );
+
+  // 5. workspace-boundary-violation propagates cleanly through runWorker
+  nextExecBehavior = async () => ({
+    ok: false,
+    code: 'workspace-boundary-violation',
+    error: 'Blocked Write outside workspace cwd: ../outside.txt'
+  });
+  const escapeRes = await service.runWorker({
+    target: 'codebuddy::step-5',
+    prompt: 'Write outside',
+    cwd: wsDir,
+    permission: 'workspace-write'
+  });
+  assert.equal(escapeRes.ok, false);
+  assert.equal(escapeRes.code, 'workspace-boundary-violation');
+  assert.ok(/outside workspace cwd/i.test(escapeRes.error));
 });

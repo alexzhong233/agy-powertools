@@ -28,6 +28,8 @@
 </p>
 
 > Attaches to Antigravity 2.0 over the local debugging interface and reads local SQLite and JSONL session files in read-only mode. It does not patch client installation files or open external web pages.
+>
+> Fork notice: [alexzhong233/agy-powertools](https://github.com/alexzhong233/agy-powertools) tracks upstream `beta` with added local **CodeBuddy CLI** subagent support (4-tier permissions and runtime workspace-write containment guard) and points in-app auto-updates to this fork's GitHub Releases.
 
 ---
 

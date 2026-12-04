@@ -36,6 +36,7 @@ test('Issue #138: repository sidecars/inspector/sidecar.json stays untouched wit
 test('collectPackage includes non-VBS Windows relaunch/launcher runtime files, custom-css-themes module, and zero .vbs scripts', () => {
   const paths = new Set(bundle.files.map(f => f.path));
   assert.equal(paths.has('lib/custom-css-themes.mjs'), true);
+  assert.equal(paths.has('lib/codebuddy-bridge.mjs'), true);
   assert.equal(paths.has('lib/relaunch-worker.mjs'), true);
   assert.equal(paths.has('scripts/relaunch-worker.mjs'), true);
   assert.equal(paths.has('scripts/relaunch-antigravity.cmd'), true);

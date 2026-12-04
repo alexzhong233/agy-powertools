@@ -212,3 +212,92 @@ test('Issue #307: MCP tools expose and forward Codex images & ephemeral, block r
   assert.equal(apiImgPayload.ok, false);
   assert.equal(apiImgPayload.code, 'unsupported-images');
 });
+
+test('MCP tools expose and forward CodeBuddy CLI target, systemPrompt, ephemeral, full-access, and forceCodebuddyCatalog', async t => {
+  const dataDir = mkdtempSync(join(tmpdir(), 'agy-mcp-cb-'));
+  t.after(() => rmSync(dataDir, { recursive: true, force: true }));
+  writeFileSync(join(dataDir, 'settings.json'), JSON.stringify({
+    enabled: true,
+    externalSubagents: true,
+    externalPermission: 'full-access'
+  }));
+
+  const execCalls = [];
+  let catalogForces = [];
+  const service = createExternalAgentService({
+    dataDir,
+    listCodebuddyModelsFn: async ({ force } = {}) => {
+      catalogForces.push(Boolean(force));
+      return {
+        available: true,
+        path: '/usr/local/bin/codebuddy',
+        version: '2.188.1',
+        source: 'codebuddy-cli',
+        fromPath: true,
+        defaultModel: 'step-5',
+        models: [{ model: 'step-5', displayName: 'step-5', isDefault: true, supportedReasoningEfforts: [] }]
+      };
+    },
+    runCodebuddyExecFn: async opts => {
+      execCalls.push(opts);
+      return {
+        ok: true,
+        sessionId: '01a23b4f-774f-7c3e-9879-2e98cca46087',
+        codebuddySessionId: '01a23b4f-774f-7c3e-9879-2e98cca46087',
+        resolvedModel: opts.model || 'step-5',
+        resumeCommand: opts.ephemeral ? '' : 'codebuddy --resume 01a23b4f-774f-7c3e-9879-2e98cca46087',
+        ...(opts.ephemeral ? { ephemeral: true, resumable: false } : {}),
+        text: 'CodeBuddy MCP OK',
+        steps: [],
+        usage: { inputTokens: 100, cachedInputTokens: 20, outputTokens: 10, totalTokens: 110 },
+        durationMs: 50
+      };
+    }
+  });
+  const mcp = createExternalAgentMcpServer({ service, dataDir });
+  const listRes = await mcp.handleToolCall({
+    name: 'external_list_workers',
+    arguments: { forceCodebuddyCatalog: true }
+  });
+  const listPayload = JSON.parse(listRes.content[0].text);
+  assert.equal(listPayload.codebuddy.available, true);
+  assert.equal(catalogForces.includes(true), true);
+
+  const askRes = await mcp.handleToolCall({
+    name: 'external_ask',
+    arguments: {
+      target: 'codebuddy::step-5',
+      prompt: 'Quick inspect',
+      systemPrompt: 'Be brief',
+      reasoningEffort: 'high',
+      ephemeral: true
+    }
+  });
+  const askPayload = JSON.parse(askRes.content[0].text);
+  assert.equal(askPayload.ok, true);
+  assert.equal(askPayload.backend, 'codebuddy');
+  assert.equal(askPayload.ephemeral, true);
+  assert.equal(execCalls[0].systemPrompt, 'Be brief');
+  assert.equal(execCalls[0].disableAllTools, true);
+
+  const runRes = await mcp.handleToolCall({
+    name: 'external_worker_run',
+    arguments: {
+      target: 'codebuddy::step-5',
+      prompt: 'Run task',
+      systemPrompt: 'Append sys',
+      cwd: dataDir,
+      permission: 'full-access',
+      reasoningEffort: 'xhigh'
+    }
+  });
+  const runPayload = JSON.parse(runRes.content[0].text);
+  assert.equal(runPayload.ok, true);
+  assert.equal(runPayload.backend, 'codebuddy');
+  assert.equal(runPayload.effectivePermission, 'full-access');
+  assert.equal(runPayload.codebuddySessionId, '01a23b4f-774f-7c3e-9879-2e98cca46087');
+  assert.equal(runPayload.resumeCommand, 'codebuddy --resume 01a23b4f-774f-7c3e-9879-2e98cca46087');
+  assert.equal(execCalls[1].systemPrompt, 'Append sys');
+  assert.equal(execCalls[1].permission, 'full-access');
+  assert.equal(execCalls[1].reasoningEffort, 'xhigh');
+});

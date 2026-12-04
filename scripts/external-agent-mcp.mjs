@@ -57,8 +57,17 @@ function normalizeWorkerTimeoutMs(raw) {
 }
 
 function fallbackAllocateSessionId(target = '') {
-  const prefix = typeof target === 'string' && target.trim().startsWith('codex::') ? 'codex' : 'ext';
+  const trimmed = typeof target === 'string' ? target.trim() : '';
+  const prefix = trimmed.startsWith('codex::') ? 'codex' : (trimmed.startsWith('codebuddy::') ? 'codebuddy' : 'ext');
   return `${prefix}_${randomBytes(8).toString('hex')}`;
+}
+
+function inferBackend(target = '', sessionId = '') {
+  const t = String(target || '');
+  const sid = String(sessionId || '');
+  if (t.startsWith('codex::') || sid.startsWith('codex_')) return 'codex';
+  if (t.startsWith('codebuddy::') || sid.startsWith('codebuddy_')) return 'codebuddy';
+  return 'api';
 }
 
 export const SERVER_INFO = {
@@ -77,6 +86,10 @@ export const TOOLS = [
           type: 'boolean',
           description: 'Optional flag to bypass the 60s cache and force-refresh local OpenAI Codex binary detection and model discovery.'
         },
+        forceCodebuddyCatalog: {
+          type: 'boolean',
+          description: 'Optional flag to force-refresh local CodeBuddy CLI binary detection and model discovery.'
+        },
         conversationId: {
           type: 'string',
           description: 'Optional Antigravity conversation ID to filter activeWorkers and recentWorkers to a single session.'
@@ -87,13 +100,13 @@ export const TOOLS = [
   },
   {
     name: 'external_ask',
-    description: 'Send a fast single-turn question, code explanation, or second-opinion request to the user configured Direct-API model or Native OpenAI Codex target (子智能体 (Powertools)). Returns a disabled notice when external subagents are turned off in Settings.',
+    description: 'Send a fast single-turn question, code explanation, or second-opinion request to the user configured Direct-API model, Native OpenAI Codex, or local CodeBuddy CLI target (子智能体 (Powertools)). Returns a disabled notice when external subagents are turned off in Settings.',
     inputSchema: {
       type: 'object',
       properties: {
         target: {
           type: 'string',
-          description: 'Optional target reference in <providerId>::<model>, codex::default, or codex::<exact_slug> format. Defaults to the user configured externalWorkerTarget.'
+          description: 'Optional target reference in <providerId>::<model>, codex::default, codex::<exact_slug>, codebuddy::default, or codebuddy::<exact_slug> format. Defaults to the user configured externalWorkerTarget.'
         },
         prompt: {
           type: 'string',
@@ -105,7 +118,7 @@ export const TOOLS = [
         },
         reasoningEffort: {
           type: 'string',
-          description: 'Optional thinking/reasoning effort override for Native Codex or Custom Provider targets (e.g. none, low, medium, high, xhigh; Codex models also honor their declared supportedReasoningEfforts).'
+          description: 'Optional thinking/reasoning effort override for Native Codex, CodeBuddy CLI, or Custom Provider targets (e.g. minimal, low, medium, high, xhigh, max).'
         },
         serviceTier: {
           type: 'string',
@@ -118,7 +131,7 @@ export const TOOLS = [
         },
         ephemeral: {
           type: 'boolean',
-          description: 'Optional boolean for Native Codex targets. When true, passes --ephemeral so Codex does not persist a rollout session file on disk.'
+          description: 'Optional boolean for Native Codex or CodeBuddy CLI targets. When true, disables disk session persistence.'
         },
         timeoutMs: {
           type: 'integer',
@@ -131,17 +144,21 @@ export const TOOLS = [
   },
   {
     name: 'external_worker_run',
-    description: 'Delegate a local-codebase task to a Direct-API or Native OpenAI Codex external subagent (子智能体 (Powertools)). Always pass the absolute project cwd on launch or follow-up. For parallel workers, launch each with waitMs: 0 (or async: true) so workers start even when Antigravity dispatches MCP calls serially. After launching them all, pass each returned sessionId with waitOnly: true to await its result, or add waitMs: 0 for a status check. Ordinary calls default to a 120s wait (max 150s). Background workers have a 30-minute default execution timeout (max 60 min). Codex checks stdout, stderr, and rollout-file activity with a 15-minute inactivity watchdog by default. Use idleTimeoutMs to override it. Pass sessionId with a new prompt after completion to continue the session with full history. Permissions respect the user configured ceiling.',
+    description: 'Delegate a local-codebase task to a Direct-API, Native OpenAI Codex, or local CodeBuddy CLI external subagent (子智能体 (Powertools)). Always pass the absolute project cwd on launch or follow-up. For parallel workers, launch each with waitMs: 0 (or async: true) so workers start even when Antigravity dispatches MCP calls serially. After launching them all, pass each returned sessionId with waitOnly: true to await its result, or add waitMs: 0 for a status check. Ordinary calls default to a 120s wait (max 150s). Background workers have a 30-minute default execution timeout (max 60 min). Local CLIs check activity with a 15-minute inactivity watchdog by default. Use idleTimeoutMs to override it. Pass sessionId with a new prompt after completion to continue the session with full history. Permissions respect the user configured ceiling.',
     inputSchema: {
       type: 'object',
       properties: {
         target: {
           type: 'string',
-          description: 'Optional target reference in <providerId>::<model>, codex::default, or codex::<exact_slug> format. Defaults to the user configured externalWorkerTarget.'
+          description: 'Optional target reference in <providerId>::<model>, codex::default, codex::<exact_slug>, codebuddy::default, or codebuddy::<exact_slug> format. Defaults to the user configured externalWorkerTarget.'
         },
         prompt: {
           type: 'string',
           description: 'Clear task prompt or follow-up instructions for the external subagent. Required unless waitOnly is true with an existing sessionId.'
+        },
+        systemPrompt: {
+          type: 'string',
+          description: 'Optional extra system instruction appended for CodeBuddy CLI targets.'
         },
         sessionId: {
           type: 'string',
@@ -158,11 +175,11 @@ export const TOOLS = [
         permission: {
           type: 'string',
           enum: ['read-only', 'workspace-write', 'workspace-exec', 'full-access'],
-          description: 'Requested permission tier, capped by user settings. Full access requires an explicit request and a full-access ceiling, and is available only for local Codex.'
+          description: 'Requested permission tier, capped by user settings. Full access requires an explicit request and a full-access ceiling, and is available only for local Codex or CodeBuddy.'
         },
         reasoningEffort: {
           type: 'string',
-          description: 'Optional thinking/reasoning effort override for Native Codex or Custom Provider targets (e.g. none, low, medium, high, xhigh; Codex models also honor their declared supportedReasoningEfforts).'
+          description: 'Optional thinking/reasoning effort override for Native Codex, CodeBuddy CLI, or Custom Provider targets (e.g. minimal, low, medium, high, xhigh, max).'
         },
         serviceTier: {
           type: 'string',
@@ -175,7 +192,7 @@ export const TOOLS = [
         },
         ephemeral: {
           type: 'boolean',
-          description: 'Optional boolean for Native Codex targets. When true, passes --ephemeral (no rollout file persisted on disk; session cannot be resumed).'
+          description: 'Optional boolean for Native Codex or CodeBuddy CLI targets. When true, disables session disk persistence and the session cannot be resumed.'
         },
         maxSteps: {
           type: 'integer',
@@ -240,8 +257,7 @@ function buildStillRunningPayload(sessionId, worker = null, job = null) {
   const elapsedMs = Math.max(0, nowTs - startedAt);
   const durationMs = Math.max(Number(worker?.durationMs) || 0, elapsedMs);
   const target = worker?.target || job?.target || '';
-  const backend = worker?.backend
-    || (String(target).startsWith('codex::') || String(sessionId).startsWith('codex_') ? 'codex' : 'api');
+  const backend = worker?.backend || inferBackend(target, sessionId);
 
   const parentConversationId = normalizeConversationId(worker?.parentConversationId || job?.parentConversationId || '');
 
@@ -268,6 +284,7 @@ function buildStillRunningPayload(sessionId, worker = null, job = null) {
     ...(Number.isFinite(worker?.totalAdded) ? { totalAdded: worker.totalAdded } : {}),
     ...(Number.isFinite(worker?.totalRemoved) ? { totalRemoved: worker.totalRemoved } : {}),
     ...(worker?.codexThreadId ? { codexThreadId: worker.codexThreadId } : {}),
+    ...(worker?.codebuddySessionId ? { codebuddySessionId: worker.codebuddySessionId } : {}),
     ...(worker?.reasoningEffort ? { reasoningEffort: worker.reasoningEffort } : {}),
     ...(serviceTier ? { serviceTier } : {}),
     resumeCommand: worker?.resumeCommand || '',
@@ -282,7 +299,7 @@ function normalizeDiskSessionResult(sessionId, session = null, worker = null) {
   const ok = status === 'completed';
   const backend = session?.backend
     || worker?.backend
-    || (String(session?.target || worker?.target || '').startsWith('codex::') || String(sessionId).startsWith('codex_') ? 'codex' : 'api');
+    || inferBackend(session?.target || worker?.target || '', sessionId);
   const finalText = (typeof lastTurn?.finalText === 'string' && lastTurn.finalText)
     ? lastTurn.finalText
     : (typeof worker?.summary === 'string' ? worker.summary : '');
@@ -332,7 +349,12 @@ function normalizeDiskSessionResult(sessionId, session = null, worker = null) {
       serviceTier: normalizeOptionalServiceTier(session?.serviceTier)
         || normalizeOptionalServiceTier(worker?.serviceTier) || '',
       resumeCommand: session?.resumeCommand || worker?.resumeCommand || ''
-    } : (diskEffort ? { reasoningEffort: diskEffort } : {})),
+    } : (backend === 'codebuddy' ? {
+      codebuddySource: session?.codebuddySource || worker?.codebuddySource || '',
+      codebuddySessionId: session?.codebuddySessionId || worker?.codebuddySessionId || '',
+      reasoningEffort: diskEffort,
+      resumeCommand: session?.resumeCommand || worker?.resumeCommand || ''
+    } : (diskEffort ? { reasoningEffort: diskEffort } : {}))),
     target: session?.target || worker?.target || '',
     providerName: session?.providerName || worker?.providerName || '',
     model: session?.model || worker?.model || '',
@@ -674,6 +696,7 @@ export function createExternalAgentMcpServer({
     const runOpts = {
       target: args.target,
       prompt: args.prompt,
+      ...(typeof args.systemPrompt === 'string' && args.systemPrompt.trim() ? { systemPrompt: args.systemPrompt } : {}),
       sessionId: isResume ? cleanSessionId : '',
       ...(isResume ? {} : { initialSessionId: jobSessionId }),
       ...(resolvedParentConversationId ? { parentConversationId: resolvedParentConversationId } : {}),
@@ -733,6 +756,7 @@ export function createExternalAgentMcpServer({
     const filterConvId = normalizeConversationId(args.conversationId || '');
     const rawList = await service.listWorkers({
       forceCodexCatalog: Boolean(args.forceCodexCatalog),
+      ...(args.forceCodebuddyCatalog ? { forceCodebuddyCatalog: true } : {}),
       ...(filterConvId ? { conversationId: filterConvId } : {})
     });
     const activeWorkers = Array.isArray(rawList?.activeWorkers)
@@ -751,7 +775,7 @@ export function createExternalAgentMcpServer({
         ...(job.parentConversationId ? { parentConversationId: job.parentConversationId } : {}),
         role: job.role,
         target: job.target,
-        backend: job.target.startsWith('codex::') || sid.startsWith('codex_') ? 'codex' : 'api',
+        backend: inferBackend(job.target, sid),
         status: 'running',
         phase: 'running',
         startedAt: job.startedAt,
