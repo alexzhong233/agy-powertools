@@ -445,6 +445,11 @@ test('runCodebuddyExec handles is_error result, ephemeral/resume flags, abort, t
       });
       return true;
     };
+    // Keep a ref'd handle simulating a live OS child process so Node 22 does not exit before unref'd timers fire.
+    const keepAlive = setTimeout(() => {}, 10_000);
+    const clearKeepAlive = () => clearTimeout(keepAlive);
+    child.once('close', clearKeepAlive);
+    child.once('error', clearKeepAlive);
     handler(child, args, opts);
     return child;
   };
@@ -548,6 +553,11 @@ test('runCodebuddyExec bounds oversized newline-less stdout lines and blocks wor
       });
       return true;
     };
+    // Keep a ref'd handle simulating a live OS child process so Node 22 does not exit before unref'd timers fire.
+    const keepAlive = setTimeout(() => {}, 10_000);
+    const clearKeepAlive = () => clearTimeout(keepAlive);
+    child.once('close', clearKeepAlive);
+    child.once('error', clearKeepAlive);
     handler(child, args, opts);
     return child;
   };
