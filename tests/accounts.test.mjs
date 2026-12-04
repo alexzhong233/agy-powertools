@@ -7431,7 +7431,8 @@ test('Settings overviewQuota drawer toggles overviewCodebuddyQuota + monthly lim
     overviewQuota: true,
     overviewCodexQuota: false,
     overviewCodebuddyQuota: false,
-    codebuddyMonthlyCredits: 0
+    codebuddyMonthlyCredits: 0,
+    codebuddyResetDay: 1
   };
   let refreshed = 0;
   let quotaState = {
@@ -7457,13 +7458,16 @@ test('Settings overviewQuota drawer toggles overviewCodebuddyQuota + monthly lim
   assert.ok(codexToggle);
   assert.ok(cbToggle);
   assert.equal(ui.find(sTree, 'agy-setting-codebuddyMonthlyCredits'), null);
+  assert.equal(ui.find(sTree, 'agy-setting-codebuddyResetDay'), null);
   assert.equal(ui.renderOverviewQuota(), null);
 
   cbToggle.props.onCheckedChange(true);
   assert.deepEqual({ ...changes.at(-1) }, { overviewCodebuddyQuota: true });
   sTree = ui.renderSettings();
   const limitInput = ui.find(sTree, 'agy-setting-codebuddyMonthlyCredits');
+  const resetDayInput = ui.find(sTree, 'agy-setting-codebuddyResetDay');
   assert.ok(limitInput);
+  assert.ok(resetDayInput);
 
   // 2. Usage-only mode (codebuddyMonthlyCredits: 0) shows 1d / 1m credit usage pills without middle dots
   let ovTree = ui.renderOverviewQuota();
@@ -7490,4 +7494,13 @@ test('Settings overviewQuota drawer toggles overviewCodebuddyQuota + monthly lim
   const critRow = ui.find(ovTree, 'agy-overview-quota-codebuddy');
   assert.ok(ui.collectText(critRow).includes('5%'));
   assert.ok(ui.findAll(critRow, n => n?.props?.['data-tone'] === 'critical').length === 1);
+
+  // 4. Custom cycle reset day updates settings to 15 and renders cycle label without middle dots
+  resetDayInput.props.onBlur({ target: { value: '15' } });
+  assert.deepEqual({ ...changes.at(-1) }, { codebuddyResetDay: 15 });
+  ovTree = ui.renderOverviewQuota();
+  const cycleRow = ui.find(ovTree, 'agy-overview-quota-codebuddy');
+  const cycleText = ui.collectText(cycleRow);
+  assert.ok(cycleText.includes('期'), `expected cycle label in: ${cycleText}`);
+  assert.doesNotMatch(cycleText, /[\u00b7\u2022\u2027\u30fb]/u);
 });
