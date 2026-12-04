@@ -4,6 +4,7 @@ node_modules/
 dist/
 VERIFICATION.md
 scripts/verify-*.mjs
+.openidea/
 
 # 本机字体验证记录，不提交或发布
 docs/local-font/
