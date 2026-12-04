@@ -31,7 +31,6 @@ concurrency:
 jobs:
   sync:
     name: Sync & Release (${{ matrix.branch }})
-    if: github.event_name != 'workflow_dispatch' || inputs.branch == 'all' || inputs.branch == matrix.branch
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
@@ -40,6 +39,7 @@ jobs:
         branch: [main, beta]
     steps:
       - name: Checkout ${{ matrix.branch }}
+        if: github.event_name != 'workflow_dispatch' || inputs.branch == 'all' || inputs.branch == matrix.branch
         uses: actions/checkout@v4
         with:
           ref: ${{ matrix.branch }}
@@ -47,12 +47,14 @@ jobs:
           token: ${{ secrets.SYNC_PAT || secrets.GITHUB_TOKEN }}
 
       - name: Setup Node.js
+        if: github.event_name != 'workflow_dispatch' || inputs.branch == 'all' || inputs.branch == matrix.branch
         uses: actions/setup-node@v4
         with:
           node-version: '22'
           cache: 'npm'
 
       - name: Sync upstream and publish release if needed
+        if: github.event_name != 'workflow_dispatch' || inputs.branch == 'all' || inputs.branch == matrix.branch
         env:
           GH_TOKEN: ${{ secrets.SYNC_PAT || secrets.GITHUB_TOKEN }}
           BRANCH: ${{ matrix.branch }}
