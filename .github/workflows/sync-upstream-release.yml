@@ -1,0 +1,173 @@
+name: Sync Upstream & Release
+
+on:
+  schedule:
+    - cron: '17 */4 * * *'
+  workflow_dispatch:
+    inputs:
+      branch:
+        description: 'Branch track to sync and release'
+        required: true
+        default: 'all'
+        type: choice
+        options:
+          - all
+          - main
+          - beta
+      force_release:
+        description: 'Publish release even if upstream has not released this tag yet'
+        required: false
+        default: false
+        type: boolean
+
+permissions:
+  contents: write
+  issues: write
+
+concurrency:
+  group: sync-upstream-release
+  cancel-in-progress: false
+
+jobs:
+  sync:
+    name: Sync & Release (${{ matrix.branch }})
+    if: github.event_name != 'workflow_dispatch' || inputs.branch == 'all' || inputs.branch == matrix.branch
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      max-parallel: 1
+      matrix:
+        branch: [main, beta]
+    steps:
+      - name: Checkout ${{ matrix.branch }}
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ matrix.branch }}
+          fetch-depth: 0
+          token: ${{ secrets.SYNC_PAT || secrets.GITHUB_TOKEN }}
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: 'npm'
+
+      - name: Sync upstream and publish release if needed
+        env:
+          GH_TOKEN: ${{ secrets.SYNC_PAT || secrets.GITHUB_TOKEN }}
+          BRANCH: ${{ matrix.branch }}
+          FORCE_RELEASE: ${{ inputs.force_release == true && 'true' || 'false' }}
+        run: |
+          set -euo pipefail
+
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+
+          report_issue() {
+            local title="$1"
+            local body="$2"
+            local existing
+            existing=$(gh issue list --state open --search "\"${title}\" in:title" --json number,title --jq ".[] | select(.title == \"${title}\") | .number" | head -n 1 || true)
+            if [[ -n "$existing" ]]; then
+              gh issue comment "$existing" --body "$body" || true
+            else
+              gh issue create --title "$title" --body "$body" || true
+            fi
+          }
+
+          git fetch https://github.com/WhiteBr1ck/agy-powertools.git "${BRANCH}"
+          BEHIND=$(git rev-list --count HEAD..FETCH_HEAD)
+          VERIFIED=0
+
+          if [[ "$BEHIND" -gt 0 ]]; then
+            echo "Local ${BRANCH} is behind upstream/${BRANCH} by ${BEHIND} commit(s). Merging..."
+            if ! git merge --no-edit FETCH_HEAD; then
+              CONFLICTS=$(git diff --name-only --diff-filter=U || true)
+              git merge --abort || true
+              report_issue "[Sync Conflict] ${BRANCH} vs upstream/${BRANCH}" "$(printf 'Automatic merge of `upstream/%s` failed.\n\nConflicting files:\n```\n%s\n```\n\nRun locally:\n```bash\ngit checkout %s && git fetch upstream %s && git merge upstream/%s\n```' "$BRANCH" "$CONFLICTS" "$BRANCH" "$BRANCH" "$BRANCH")"
+              exit 1
+            fi
+
+            if ! (npm ci && npm test && node scripts/build-release.mjs && rm -rf dist); then
+              report_issue "[Sync Test Failure] ${BRANCH}" "$(printf 'Merged `upstream/%s` cleanly, but `npm ci && npm test && node scripts/build-release.mjs` failed.\n\nWorkflow run: %s/%s/actions/runs/%s' "$BRANCH" "$GITHUB_SERVER_URL" "$GITHUB_REPOSITORY" "$GITHUB_RUN_ID")"
+              exit 1
+            fi
+            VERIFIED=1
+
+            if ! git push origin "HEAD:${BRANCH}"; then
+              report_issue "[Sync Push Blocked] ${BRANCH}" "$(printf 'Merged `upstream/%s` and verified tests, but pushing to `origin/%s` was rejected (possibly because `.github/workflows/*` changed without a `SYNC_PAT` secret).\n\nRun locally:\n```bash\ngit checkout %s && git fetch upstream %s && git merge upstream/%s && npm test && git push origin %s\n```' "$BRANCH" "$BRANCH" "$BRANCH" "$BRANCH" "$BRANCH" "$BRANCH")"
+              exit 1
+            fi
+          else
+            echo "Local ${BRANCH} already contains all commits from upstream/${BRANCH}."
+          fi
+
+          VERSION=$(node -p "require('./package.json').version")
+          TAG="v${VERSION}"
+
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            echo "Fork release ${TAG} already exists; skipping."
+            exit 0
+          fi
+
+          UPSTREAM_EXISTS=0
+          if gh api "repos/WhiteBr1ck/agy-powertools/releases/tags/${TAG}" >/dev/null 2>&1; then
+            UPSTREAM_EXISTS=1
+          fi
+
+          if [[ "$UPSTREAM_EXISTS" -ne 1 && "$FORCE_RELEASE" != "true" ]]; then
+            echo "Upstream release ${TAG} not published yet; skipping fork release."
+            exit 0
+          fi
+
+          if [[ "$VERIFIED" -ne 1 ]]; then
+            npm ci
+            npm test
+          fi
+
+          rm -rf dist
+          node scripts/build-release.mjs
+
+          UPSTREAM_TAG="$TAG" UPSTREAM_EXISTS="$UPSTREAM_EXISTS" node - <<'NODE'
+          import { execFileSync } from 'node:child_process';
+          import { writeFileSync } from 'node:fs';
+
+          const tag = process.env.UPSTREAM_TAG;
+          let upstreamBody = '';
+          if (process.env.UPSTREAM_EXISTS === '1') {
+            try {
+              upstreamBody = execFileSync(
+                'gh',
+                ['api', `repos/WhiteBr1ck/agy-powertools/releases/tags/${tag}`, '--jq', '.body // ""'],
+                { encoding: 'utf8' }
+              ).trim();
+            } catch {}
+          }
+          const cleanBody = upstreamBody.replace(/[\u00b7\u2022\u2027\u30fb]/g, '-');
+          const header = [
+            `Fork build from \`alexzhong233/agy-powertools\` (${tag}) with hardened local CodeBuddy CLI subagent support.`,
+            `基于上游 \`${tag}\` 的 Fork 增强版本，内置加固后的本地 CodeBuddy CLI 子智能体后端。`
+          ].join('\n');
+          const notes = cleanBody ? `${header}\n\n---\n\n${cleanBody}\n` : `${header}\n`;
+          writeFileSync('/tmp/release-notes.md', notes, 'utf8');
+          NODE
+
+          if [[ -z "$(git ls-remote --tags origin "refs/tags/${TAG}")" ]]; then
+            git tag "$TAG" HEAD
+            git push origin "refs/tags/${TAG}"
+          fi
+
+          PRE_FLAG=""
+          if [[ "$VERSION" == *-* || "$BRANCH" == "beta" ]]; then
+            PRE_FLAG="--prerelease"
+          fi
+
+          gh release create "$TAG" \
+            dist/agy-powertools-v*.bundle.gz \
+            dist/agy-powertools-v*.bundle.gz.sha256 \
+            dist/agy-powertools-v*.zip \
+            --title "$TAG" \
+            --notes-file /tmp/release-notes.md \
+            $PRE_FLAG
+
+          rm -rf dist

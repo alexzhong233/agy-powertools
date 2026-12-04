@@ -2383,3 +2383,21 @@ test('project and link menus localize across all packs without changing response
   context.__agyLocalization.dispose();
   assert.equal(linkItems[0].textContent, 'Copy Link');
 });
+
+test('CodeBuddy external subagent UI strings are localized in every custom language without forbidden dots', () => {
+  const keys = [
+    'Local CodeBuddy',
+    'CodeBuddy default',
+    'Selected model is not in local configured CodeBuddy models; re-select or refresh catalog.',
+    'Allow delegating local repository read/write, test, and review tasks to local Codex, CodeBuddy, or custom provider models via official MCP; disabled by default.'
+  ];
+  for (const language of packLanguages) {
+    const pack = getLocalePack(language);
+    for (const key of keys) {
+      const value = pack.uiEntries[key];
+      assert.ok(value?.trim(), `${language}: missing ${key}`);
+      assert.notEqual(value, key, `${language}: untranslated ${key}`);
+      assert.doesNotMatch(value, /[\u00b7\u2022\u2027\u30fb]/, `${language}: forbidden dot in ${key}`);
+    }
+  }
+});
