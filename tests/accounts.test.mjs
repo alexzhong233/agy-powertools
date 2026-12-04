@@ -8177,7 +8177,7 @@ test('async account sync reuses a matching slot and passes identity and hash gua
   }
 });
 
-test('ExternalSubagentsSection renders Local CodeBuddy rail, model options, and Thinking Level pane', async () => {
+test('ExternalSubagentsSection renders Local CodeBuddy rail icon, dynamic per-model effort levels, and resets unsupported effort', async () => {
   const changes = [];
   const runEffects = [];
   const codebuddyCatalog = {
@@ -8185,26 +8185,42 @@ test('ExternalSubagentsSection renders Local CodeBuddy rail, model options, and 
     path: '/usr/local/bin/codebuddy',
     version: '2.188.1',
     source: 'codebuddy-cli',
-    defaultModel: 'step-5',
-    defaultEffort: '',
+    defaultModel: 'hy4flash-free',
+    defaultEffort: 'high',
     models: [
-      { model: 'step-5', displayName: 'step-5', isDefault: true, supportedReasoningEfforts: [] },
-      { model: 'hy4flash-free', displayName: 'hy4flash-free', isDefault: false, supportedReasoningEfforts: [] }
+      {
+        model: 'step-5',
+        displayName: 'Step-5',
+        isDefault: false,
+        defaultReasoningEffort: 'high',
+        supportedReasoningEfforts: [{ reasoningEffort: 'low' }, { reasoningEffort: 'medium' }, { reasoningEffort: 'high' }]
+      },
+      {
+        model: 'hy4flash-free',
+        displayName: 'Hy4 flash',
+        isDefault: true,
+        defaultReasoningEffort: 'high',
+        supportedReasoningEfforts: [{ reasoningEffort: 'high' }]
+      }
     ]
+  };
+  let options = {
+    enabled: true,
+    language: 'zh-CN',
+    externalSubagents: true,
+    externalWorkerTarget: '',
+    externalWorkerEffort: '',
+    externalPermission: 'read-only'
   };
   const ui = createPanelHarness(
     null,
-    {
-      enabled: true,
-      language: 'zh-CN',
-      externalSubagents: true,
-      externalWorkerTarget: '',
-      externalWorkerEffort: '',
-      externalPermission: 'read-only'
-    },
+    options,
     {
       useEffect: fn => runEffects.push(fn),
-      onChange: patch => changes.push(patch),
+      onChange: patch => {
+        changes.push(patch);
+        Object.assign(options, patch);
+      },
       externalWorkers: () => ({ codex: { available: false, models: [] }, codebuddy: codebuddyCatalog, active: [], recent: [] }),
       listExternalWorkers: async () => ({ ok: true, enabled: true, codex: { available: false, models: [] }, codebuddy: codebuddyCatalog, providers: [], activeWorkers: [], recentWorkers: [] }),
       betaProviders: () => [],
@@ -8222,7 +8238,10 @@ test('ExternalSubagentsSection renders Local CodeBuddy rail, model options, and 
   tree = ui.renderSettings();
   const picker = ui.find(tree, 'agy-external-target-picker');
   assert.ok(picker);
-  assert.ok(ui.find(picker, 'agy-ext-picker-rail-codebuddy'));
+  const railBtn = ui.find(picker, 'agy-ext-picker-rail-codebuddy');
+  assert.ok(railBtn);
+  assert.equal(ui.collectText(railBtn).trim(), '');
+  assert.ok(ui.findAll(railBtn, node => node?.type === 'svg').length > 0, 'CodeBuddy rail must render official SVG logo');
   assert.ok(ui.find(picker, 'agy-ext-picker-section-codebuddy'));
   assert.ok(ui.find(picker, 'agy-setting-externalWorkerTarget-option-codebuddy::default'));
   assert.ok(ui.find(picker, 'agy-setting-externalWorkerTarget-option-codebuddy::step-5'));
@@ -8233,9 +8252,19 @@ test('ExternalSubagentsSection renders Local CodeBuddy rail, model options, and 
   tree = ui.renderSettings();
   const effortPane = ui.find(tree, 'agy-external-effort-pane');
   assert.ok(effortPane);
-  for (const lvl of ['minimal', 'low', 'medium', 'high', 'xhigh', 'max']) {
-    assert.ok(ui.find(effortPane, `agy-setting-externalWorkerEffort-${lvl}`), `CodeBuddy effort ${lvl} must appear`);
+  for (const lvl of ['low', 'medium', 'high']) {
+    assert.ok(ui.find(effortPane, `agy-setting-externalWorkerEffort-${lvl}`), `Step-5 effort ${lvl} must appear`);
   }
-  ui.find(effortPane, 'agy-setting-externalWorkerEffort-high').props.onClick();
-  assert.deepEqual({ ...changes.at(-1) }, { externalWorkerEffort: 'high' });
+  assert.equal(ui.find(effortPane, 'agy-setting-externalWorkerEffort-max'), null);
+  ui.find(effortPane, 'agy-setting-externalWorkerEffort-low').props.onClick();
+  assert.deepEqual({ ...changes.at(-1) }, { externalWorkerEffort: 'low' });
+
+  // Switching to hy4flash-free clears 'low' because hy4flash-free only supports 'high'
+  tree = ui.renderSettings();
+  ui.find(tree, 'agy-setting-externalWorkerTarget-option-codebuddy::hy4flash-free').props.onClick();
+  assert.deepEqual({ ...changes.at(-1) }, {
+    externalWorkerTarget: 'codebuddy::hy4flash-free',
+    externalWorkerEffort: '',
+    externalCodexEffort: ''
+  });
 });
