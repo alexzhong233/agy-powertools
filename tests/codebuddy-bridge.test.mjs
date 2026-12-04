@@ -16,6 +16,7 @@ import {
   CODEBUDDY_BINARY_CACHE_TTL_MS,
   CODEBUDDY_MODELS_CACHE_TTL_MS,
   CODEBUDDY_REASONING_EFFORTS,
+  createCodebuddyQuotaReader,
   detectCodebuddyBinary,
   isValidCodebuddyEffort,
   isValidCodebuddyModel,
@@ -23,6 +24,7 @@ import {
   listCodebuddyModels,
   parseCodebuddyHelpModels,
   readCodebuddyConfigDefaultModel,
+  readCodebuddyLocalCredits,
   readCodebuddyLocalStorageCatalog,
   runCodebuddyExec
 } from '../lib/codebuddy-bridge.mjs';
@@ -717,6 +719,79 @@ test('runCodebuddyExec bounds oversized newline-less stdout lines and blocks wor
     assert.equal(escapeRes.ok, false);
     assert.equal(escapeRes.code, 'workspace-boundary-violation');
     assert.ok(/outside workspace cwd/i.test(escapeRes.error));
+  } finally {
+    tmp.clean();
+  }
+});
+
+test('readCodebuddyLocalCredits and createCodebuddyQuotaReader aggregate today/month credits, deduplicate messageId, and skip old months', async () => {
+  const tmp = makeTempDir('agy-cb-credits-');
+  try {
+    const home = tmp.dir;
+    // Missing ~/.codebuddy -> null
+    assert.equal(readCodebuddyLocalCredits({ home }), null);
+
+    const cbHome = join(home, '.codebuddy');
+    const projA = join(cbHome, 'projects', 'proj-a');
+    mkdirSync(projA, { recursive: true });
+    const nowMs = new Date(2026, 5, 15, 14, 30, 0).getTime();
+    const todayTs = new Date(2026, 5, 15, 9, 0, 0).getTime();
+    const monthEarlierTs = new Date(2026, 5, 3, 18, 0, 0).getTime();
+    const prevMonthTs = new Date(2026, 4, 28, 23, 0, 0).getTime();
+
+    // Empty projects -> 0/0 with next-month reset timestamp
+    const emptyRes = readCodebuddyLocalCredits({ home, now: () => nowMs });
+    assert.deepEqual(emptyRes, {
+      todayCredits: 0,
+      monthCredits: 0,
+      resetsAt: Math.floor(new Date(2026, 6, 1, 0, 0, 0).getTime() / 1000),
+      observedAt: nowMs
+    });
+
+    const jsonlA = join(projA, 'sess-1.jsonl');
+    const jsonlOld = join(projA, 'sess-old.jsonl');
+    writeFileSync(jsonlA, [
+      JSON.stringify({ id: 'e1', timestamp: todayTs, providerData: { messageId: 'm1', rawUsage: { credit: 1.25 } } }),
+      // Duplicate messageId should not double-count
+      JSON.stringify({ id: 'e2', timestamp: todayTs + 1000, providerData: { messageId: 'm1', rawUsage: { credit: 1.25 } } }),
+      // Free model credit=0 ignored
+      JSON.stringify({ id: 'e3', timestamp: todayTs + 2000, providerData: { messageId: 'm2', rawUsage: { credit: 0 } } }),
+      JSON.stringify({ id: 'e4', timestamp: monthEarlierTs, providerData: { messageId: 'm3', rawUsage: { credit: 4.5 } } }),
+      // Old month line inside active file ignored by timestamp check
+      JSON.stringify({ id: 'e5', timestamp: prevMonthTs, providerData: { messageId: 'm4', rawUsage: { credit: 99 } } }),
+      '{corrupt partial line'
+    ].join('\n'));
+    writeFileSync(jsonlOld, JSON.stringify({
+      id: 'e6',
+      timestamp: prevMonthTs,
+      providerData: { messageId: 'm5', rawUsage: { credit: 50 } }
+    }) + '\n');
+    utimesSync(jsonlOld, new Date(prevMonthTs), new Date(prevMonthTs));
+    utimesSync(jsonlA, new Date(todayTs), new Date(todayTs));
+
+    let clock = nowMs;
+    const reader = createCodebuddyQuotaReader({ home, now: () => clock });
+    const first = await reader();
+    assert.equal(first.todayCredits, 1.25);
+    assert.equal(first.monthCredits, 5.75);
+    assert.equal(first.resetsAt, Math.floor(new Date(2026, 6, 1, 0, 0, 0).getTime() / 1000));
+
+    // Append a new credit record on a new file; cached within 15s unless finishedAt > lastScan or force:true
+    const projB = join(cbHome, 'projects', 'proj-b');
+    mkdirSync(projB, { recursive: true });
+    writeFileSync(join(projB, 'sess-2.jsonl'), JSON.stringify({
+      id: 'e7',
+      timestamp: todayTs + 5000,
+      providerData: { messageId: 'm6', rawUsage: { credit: 2.5 } }
+    }) + '\n');
+
+    clock += 2_000;
+    const cached = await reader();
+    assert.equal(cached.todayCredits, 1.25);
+
+    const forced = await reader({ finishedAt: clock });
+    assert.equal(forced.todayCredits, 3.75);
+    assert.equal(forced.monthCredits, 8.25);
   } finally {
     tmp.clean();
   }
