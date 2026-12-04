@@ -397,6 +397,10 @@ function createPanelHarness(accountsData, opts = {}, hooks = {}) {
     state: () => (typeof hooks.state === 'function' ? hooks.state() : (hooks.state ?? { contextWindow: { maxTokens: 200000 } })),
     accounts: () => accountsData,
     account: () => hooks.account ?? null,
+    codexQuota: () => (typeof hooks.codexQuota === 'function' ? hooks.codexQuota() : (hooks.codexQuota ?? null)),
+    refreshCodexQuota: force => hooks.refreshCodexQuota?.(force),
+    codebuddyQuota: () => (typeof hooks.codebuddyQuota === 'function' ? hooks.codebuddyQuota() : (hooks.codebuddyQuota ?? null)),
+    refreshCodebuddyQuota: force => hooks.refreshCodebuddyQuota?.(force),
     accountFetchedAt: () => hooks.accountFetchedAt ?? null,
     dashboard: () => typeof hooks.dashboard === 'function' ? hooks.dashboard() : (hooks.dashboard ?? null),
     proxyStatus: () => typeof hooks.proxyStatus === 'function' ? hooks.proxyStatus() : (hooks.proxyStatus ?? null),
@@ -7417,4 +7421,73 @@ test('ExternalSubagentsSection renders Local CodeBuddy models and effort selecto
   assert.equal(ui.collectText(ui.find(wsTree, 'agy-ext-subagent-backend')).trim(), 'CodeBuddy');
   assert.equal(ui.collectText(ui.find(wsTree, 'agy-subws-effort')).trim(), 'high');
   assert.ok(ui.find(wsTree, 'agy-ext-subagent-copy-resume'));
+});
+
+test('Settings overviewQuota drawer toggles overviewCodebuddyQuota + monthly limit, and OverviewQuota renders usage and remaining percentage pills', () => {
+  const changes = [];
+  let options = {
+    enabled: true,
+    language: 'zh-CN',
+    overviewQuota: true,
+    overviewCodexQuota: false,
+    overviewCodebuddyQuota: false,
+    codebuddyMonthlyCredits: 0
+  };
+  let refreshed = 0;
+  let quotaState = {
+    todayCredits: 579.2,
+    monthCredits: 721.91,
+    resetsAt: Math.floor((Date.now() + 10 * 86400 * 1000) / 1000)
+  };
+  const ui = createPanelHarness(null, options, {
+    onChange: patch => {
+      changes.push(patch);
+      Object.assign(options, patch);
+    },
+    codebuddyQuota: () => quotaState,
+    refreshCodebuddyQuota: () => { refreshed++; }
+  });
+
+  // 1. Settings drawer reveals overviewCodebuddyQuota alongside overviewCodexQuota, then monthly limit input when enabled
+  let sTree = ui.renderSettings();
+  ui.find(sTree, 'agy-settings-cat-features').props.onClick();
+  sTree = ui.renderSettings();
+  const codexToggle = ui.find(sTree, 'agy-setting-overviewCodexQuota');
+  const cbToggle = ui.find(sTree, 'agy-setting-overviewCodebuddyQuota');
+  assert.ok(codexToggle);
+  assert.ok(cbToggle);
+  assert.equal(ui.find(sTree, 'agy-setting-codebuddyMonthlyCredits'), null);
+  assert.equal(ui.renderOverviewQuota(), null);
+
+  cbToggle.props.onCheckedChange(true);
+  assert.deepEqual({ ...changes.at(-1) }, { overviewCodebuddyQuota: true });
+  sTree = ui.renderSettings();
+  const limitInput = ui.find(sTree, 'agy-setting-codebuddyMonthlyCredits');
+  assert.ok(limitInput);
+
+  // 2. Usage-only mode (codebuddyMonthlyCredits: 0) shows 1d / 1m credit usage pills without middle dots
+  let ovTree = ui.renderOverviewQuota();
+  const cbRow = ui.find(ovTree, 'agy-overview-quota-codebuddy');
+  assert.ok(cbRow);
+  const usageText = ui.collectText(cbRow);
+  assert.ok(usageText.includes('CodeBuddy'));
+  assert.ok(usageText.includes('579'));
+  assert.ok(usageText.includes('722'));
+  assert.doesNotMatch(usageText, /[\u00b7\u2022\u2027\u30fb]/u);
+  assert.equal(refreshed >= 0, true);
+
+  // 3. With monthly limit = 4000 -> converts month usage into 82% remaining pill with ok tone; high usage triggers critical tone
+  limitInput.props.onBlur({ target: { value: '4000' } });
+  assert.deepEqual({ ...changes.at(-1) }, { codebuddyMonthlyCredits: 4000 });
+  ovTree = ui.renderOverviewQuota();
+  const pctRow = ui.find(ovTree, 'agy-overview-quota-codebuddy');
+  const pctText = ui.collectText(pctRow);
+  assert.ok(pctText.includes('82%'), `expected 82% in: ${pctText}`);
+  assert.ok(ui.findAll(pctRow, n => n?.props?.['data-tone'] === 'ok').length >= 1);
+
+  quotaState = { ...quotaState, monthCredits: 3800 };
+  ovTree = ui.renderOverviewQuota();
+  const critRow = ui.find(ovTree, 'agy-overview-quota-codebuddy');
+  assert.ok(ui.collectText(critRow).includes('5%'));
+  assert.ok(ui.findAll(critRow, n => n?.props?.['data-tone'] === 'critical').length === 1);
 });
