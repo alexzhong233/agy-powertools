@@ -7295,11 +7295,25 @@ test('ExternalSubagentsSection renders Local CodeBuddy models and effort selecto
     version: '2.188.1',
     source: 'codebuddy-cli',
     path: '/usr/local/bin/codebuddy',
-    defaultModel: 'step-5',
-    defaultEffort: '',
+    defaultModel: 'hy4flash-free',
+    defaultEffort: 'high',
     models: [
-      { model: 'step-5', displayName: 'step-5', description: '', isDefault: true, defaultReasoningEffort: '', supportedReasoningEfforts: [] },
-      { model: 'hy4flash-free', displayName: 'hy4flash-free', description: '', isDefault: false, defaultReasoningEffort: '', supportedReasoningEfforts: [] }
+      {
+        model: 'step-5',
+        displayName: 'Step-5',
+        description: '',
+        isDefault: false,
+        defaultReasoningEffort: 'high',
+        supportedReasoningEfforts: [{ reasoningEffort: 'low' }, { reasoningEffort: 'medium' }, { reasoningEffort: 'high' }]
+      },
+      {
+        model: 'hy4flash-free',
+        displayName: 'Hy4 flash',
+        description: '',
+        isDefault: true,
+        defaultReasoningEffort: 'high',
+        supportedReasoningEfforts: [{ reasoningEffort: 'high' }]
+      }
     ]
   };
   let options = {
@@ -7380,10 +7394,18 @@ test('ExternalSubagentsSection renders Local CodeBuddy models and effort selecto
   tree = ui.renderSettings();
   const effortRow = ui.find(tree, 'agy-setting-row-externalCodebuddyEffort');
   assert.ok(effortRow);
-  ui.find(effortRow, 'agy-setting-externalCodebuddyEffort-high').props.onClick();
-  assert.deepEqual({ ...changes.at(-1) }, { externalCodebuddyEffort: 'high' });
+  ui.find(effortRow, 'agy-setting-externalCodebuddyEffort-low').props.onClick();
+  assert.deepEqual({ ...changes.at(-1) }, { externalCodebuddyEffort: 'low' });
+
+  // Switching to hy4flash-free clears 'low' because hy4flash-free only supports 'high'
+  tree = ui.renderSettings();
+  ui.find(tree, 'agy-setting-externalWorkerTarget').props.onClick();
+  tree = ui.renderSettings();
+  ui.find(tree, 'agy-setting-externalWorkerTarget-option-codebuddy::hy4flash-free').props.onClick();
+  assert.deepEqual({ ...changes.at(-1) }, { externalWorkerTarget: 'codebuddy::hy4flash-free', externalCodebuddyEffort: '' });
 
   // Switching back to Auto clears externalCodebuddyEffort
+  ui.find(effortRow, 'agy-setting-externalCodebuddyEffort-high').props.onClick();
   tree = ui.renderSettings();
   ui.find(tree, 'agy-setting-externalWorkerTarget').props.onClick();
   tree = ui.renderSettings();

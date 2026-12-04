@@ -3,10 +3,11 @@ import assert from 'node:assert/strict';
 import { EventEmitter } from 'node:events';
 import { PassThrough } from 'node:stream';
 import { spawn } from 'node:child_process';
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, rmSync, utimesSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { setTimeout as delay } from 'node:timers/promises';
+import { gzipSync } from 'node:zlib';
 import {
   buildCodebuddyChildEnv,
   buildCodebuddyPermissionArgs,
@@ -275,6 +276,98 @@ Options:
     });
     assert.equal(resFallback.catalogSource, 'local-storage');
     assert.deepEqual(resFallback.models.map(m => m.model), ['step-5', 'hy4flash-free', 'glm-5.4', 'deepseek-v4.1-flash']);
+  } finally {
+    tmp.clean();
+  }
+});
+
+test('listCodebuddyModels decompresses gzipped local_storage metadata, sorts newest mtime first, enriches CLI models, and strips middle dots', async () => {
+  clearCodebuddyCaches();
+  const tmp = makeTempDir('agy-cb-gzip-');
+  try {
+    const home = tmp.dir;
+    const storageDir = join(home, '.codebuddy', 'local_storage');
+    mkdirSync(storageDir, { recursive: true });
+
+    const encodeInfo = payload => JSON.stringify(gzipSync(JSON.stringify(payload)).toString('base64'));
+    const olderPath = join(storageDir, 'entry_aaa_old.info');
+    const newerPath = join(storageDir, 'entry_zzz_new.info');
+    writeFileSync(olderPath, encodeInfo({
+      models: [
+        { id: 'step-5', name: 'Old Step-5', maxInputTokens: 128000, reasoning: { defaultEffort: 'low', supportedEfforts: ['low'] } }
+      ]
+    }));
+    writeFileSync(newerPath, encodeInfo({
+      models: [
+        { id: 'default', name: 'Default', credits: 'x2.00 credits', maxInputTokens: 200000, maxAllowedSize: 56000 },
+        {
+          id: 'hy4flash-free',
+          name: 'Hy4 flash',
+          credits: 'x0.00 credits',
+          descriptionEn: 'Tencent · Free tier · Fast reasoning',
+          maxInputTokens: 960000,
+          maxAllowedSize: 1000000,
+          isDefault: true,
+          reasoning: { defaultEffort: 'high', supportedEfforts: ['high'] }
+        },
+        {
+          id: 'step-5',
+          name: 'Step-5',
+          credits: 'x0.33 credits',
+          descriptionEn: 'Step · Multi-level',
+          maxInputTokens: 1000000,
+          maxAllowedSize: 1000000,
+          reasoning: { defaultEffort: 'high', supportedEfforts: ['low', 'medium', 'high'] }
+        },
+        {
+          id: 'deepseek-v4.1-flash',
+          name: 'DeepSeek-V4.1-Flash',
+          maxInputTokens: 1000000,
+          reasoning: { defaultEffort: 'high', supportedEfforts: ['low', 'high', 'max'] }
+        },
+        {
+          id: 'hunyuan-chat',
+          name: 'Hunyuan-Turbos',
+          maxInputTokens: 200000,
+          supportsReasoning: false
+        },
+        { id: 'hunyuan-image-alpha', name: 'Hunyuan Image Alpha' }
+      ]
+    }));
+    utimesSync(olderPath, 1000, 1000);
+    utimesSync(newerPath, 2000, 2000);
+
+    const helpText = 'Currently supported: (hy4flash-free, step-5, deepseek-v4.1-flash, hunyuan-chat)';
+    const res = await listCodebuddyModels({
+      force: true,
+      home,
+      env: { PATH: '/usr/local/bin' },
+      detectFn: async () => ({ available: true, path: '/usr/local/bin/codebuddy', version: '2.188.1', source: 'codebuddy-cli', fromPath: true, hasCodebuddyHome: true }),
+      execFn: async () => ({ ok: true, exitCode: 0, stdout: helpText, stderr: '' })
+    });
+
+    assert.equal(res.catalogSource, 'cli-help');
+    assert.equal(res.defaultModel, 'hy4flash-free');
+    assert.equal(res.defaultEffort, 'high');
+    assert.deepEqual(res.models.map(m => m.model), ['hy4flash-free', 'step-5', 'deepseek-v4.1-flash', 'hunyuan-chat']);
+
+    const hy4 = res.models.find(m => m.model === 'hy4flash-free');
+    assert.equal(hy4.isDefault, true);
+    assert.equal(hy4.displayName, 'Hy4 flash');
+    assert.equal(hy4.contextWindow, 1000000);
+    assert.equal(hy4.defaultReasoningEffort, 'high');
+    assert.deepEqual(hy4.supportedReasoningEfforts.map(e => e.reasoningEffort), ['high']);
+    assert.doesNotMatch(hy4.description, /[\u00b7\u2022\u2027\u30fb]/u);
+
+    const step5 = res.models.find(m => m.model === 'step-5');
+    assert.equal(step5.displayName, 'Step-5');
+    assert.equal(step5.contextWindow, 1000000);
+    assert.deepEqual(step5.supportedReasoningEfforts.map(e => e.reasoningEffort), ['low', 'medium', 'high']);
+
+    const hyChat = res.models.find(m => m.model === 'hunyuan-chat');
+    assert.equal(hyChat.supportsReasoning, false);
+    assert.deepEqual(hyChat.supportedReasoningEfforts, []);
+    assert.equal(res.models.some(m => m.model === 'hunyuan-image-alpha' || m.model === 'default'), false);
   } finally {
     tmp.clean();
   }
