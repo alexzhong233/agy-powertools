@@ -22,10 +22,12 @@ import {
   isValidCodebuddyModel,
   isValidCodebuddySessionId,
   listCodebuddyModels,
+  normalizeCodebuddyResetDay,
   parseCodebuddyHelpModels,
   readCodebuddyConfigDefaultModel,
   readCodebuddyLocalCredits,
   readCodebuddyLocalStorageCatalog,
+  resolveCodebuddyCycleBounds,
   runCodebuddyExec
 } from '../lib/codebuddy-bridge.mjs';
 
@@ -745,6 +747,8 @@ test('readCodebuddyLocalCredits and createCodebuddyQuotaReader aggregate today/m
       todayCredits: 0,
       monthCredits: 0,
       resetsAt: Math.floor(new Date(2026, 6, 1, 0, 0, 0).getTime() / 1000),
+      cycleStartAt: Math.floor(new Date(2026, 5, 1, 0, 0, 0).getTime() / 1000),
+      resetDay: 1,
       observedAt: nowMs
     });
 
@@ -792,7 +796,32 @@ test('readCodebuddyLocalCredits and createCodebuddyQuotaReader aggregate today/m
     const forced = await reader({ finishedAt: clock });
     assert.equal(forced.todayCredits, 3.75);
     assert.equal(forced.monthCredits, 8.25);
+
+    // Custom resetDay=15 at 2026-06-15 14:30 -> cycle starts 2026-06-15 00:00, excludes 2026-06-03, resets 2026-07-15 00:00
+    // Switching resetDay invalidates reader cache immediately without force:true
+    const customCycle = await reader({ resetDay: 15 });
+    assert.equal(customCycle.todayCredits, 3.75);
+    assert.equal(customCycle.monthCredits, 3.75);
+    assert.equal(customCycle.resetDay, 15);
+    assert.equal(customCycle.cycleStartAt, Math.floor(new Date(2026, 5, 15, 0, 0, 0).getTime() / 1000));
+    assert.equal(customCycle.resetsAt, Math.floor(new Date(2026, 6, 15, 0, 0, 0).getTime() / 1000));
   } finally {
     tmp.clean();
   }
+});
+
+test('resolveCodebuddyCycleBounds handles before/after resetDay and short-month clamping', () => {
+  assert.equal(normalizeCodebuddyResetDay(0), 1);
+  assert.equal(normalizeCodebuddyResetDay(99), 31);
+  assert.equal(normalizeCodebuddyResetDay(15.4), 15);
+
+  // Dec 4 with resetDay=15 -> Nov 15 00:00 .. Dec 15 00:00
+  const dec4Bounds = resolveCodebuddyCycleBounds(new Date(2026, 11, 4, 10, 0, 0).getTime(), 15);
+  assert.equal(dec4Bounds.cycleStartAt, Math.floor(new Date(2026, 10, 15, 0, 0, 0).getTime() / 1000));
+  assert.equal(dec4Bounds.resetsAt, Math.floor(new Date(2026, 11, 15, 0, 0, 0).getTime() / 1000));
+
+  // Mar 15 with resetDay=31 -> Feb 28 00:00 .. Mar 31 00:00
+  const mar15Bounds = resolveCodebuddyCycleBounds(new Date(2026, 2, 15, 10, 0, 0).getTime(), 31);
+  assert.equal(mar15Bounds.cycleStartAt, Math.floor(new Date(2026, 1, 28, 0, 0, 0).getTime() / 1000));
+  assert.equal(mar15Bounds.resetsAt, Math.floor(new Date(2026, 2, 31, 0, 0, 0).getTime() / 1000));
 });
