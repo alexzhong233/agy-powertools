@@ -1876,7 +1876,17 @@ test('translateBatch handles dedup, Google HTML / Edge batch fallback, token fal
 
 test('translateGoogleHtmlBatch / translateMicrosoftEdgeBatch propagate TIMEOUT instead of AbortError, and batch token-drop fallback deprioritizes failed transport', async () => {
   const hangingFetcher = (_url, init) => new Promise((_resolve, reject) => {
-    init.signal.addEventListener('abort', () => reject(init.signal.reason || new Error('aborted')), { once: true });
+    // Keep a ref'd handle simulating a live in-flight socket so Node 22 does not exit before unref'd timeout fires.
+    const keepAlive = setTimeout(() => {}, 10_000);
+    const onAbort = () => {
+      clearTimeout(keepAlive);
+      reject(init.signal.reason || new Error('aborted'));
+    };
+    if (init.signal.aborted) {
+      onAbort();
+      return;
+    }
+    init.signal.addEventListener('abort', onAbort, { once: true });
   });
 
   await assert.rejects(
