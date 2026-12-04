@@ -2155,7 +2155,17 @@ test('multi-paragraph batching uses the configured timeout and switches transpor
         order.push(`html:${list.length}`);
         if (list.length === 1) return makeJsonResponse([[`[HTML] ${list[0]}`]]);
         return new Promise((_resolve, reject) => {
-          init.signal.addEventListener('abort', () => reject(init.signal.reason), { once: true });
+          // Keep a ref'd handle simulating a live in-flight socket so Node 22 does not exit before unref'd timeout fires.
+          const keepAlive = setTimeout(() => {}, 10_000);
+          const onAbort = () => {
+            clearTimeout(keepAlive);
+            reject(init.signal.reason);
+          };
+          if (init.signal.aborted) {
+            onAbort();
+            return;
+          }
+          init.signal.addEventListener('abort', onAbort, { once: true });
         });
       }
       if (url.includes('translate.googleapis.com')) {
