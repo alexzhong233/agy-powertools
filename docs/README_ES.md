@@ -224,6 +224,35 @@ Cada ajuste se aplica al instante en **Powertools -> Configuración** y se guard
 
 ## Registro de cambios
 
+### v2.19.16
+
+**Valores predeterminados y cambios importantes**
+- `settings` Las **actualizaciones por etapas** (junto con la búsqueda paralela y el límite de contexto) ahora vienen desactivadas por defecto en instalaciones nuevas y restablecimientos, manteniendo intacta la configuración guardada de usuarios existentes. Se eliminó el archivo integrado `rules/AGENTS.md` y su interruptor.
+
+**Novedades**
+- `export` Se añadieron el modal **Exportar como Markdown** (con opciones para incluir llamadas a herramientas y pensamiento, descarga `.md` y copia al portapapeles) y **Copiar ruta de la conversación** en el menú contextual de la barra lateral (#282, #361, PR #363).
+
+**Compatibilidad y correcciones**
+- `i18n` Cobertura completa en 13 idiomas para los ajustes, menús y descripciones de Antigravity v2.37 y v2.38 (#349, PR #350 y #365); se corrigió el filtrado TreeWalker que omitía marcadores de posición en `<input>`/`<textarea>` (#384) y se omiten de inmediato las raíces de Powertools para eliminar la lentitud en Configuración.
+- `composer` Corregido el enrutamiento al arrastrar y pegar archivos grandes (>20 MB), restaurados los permisos OAuth de dictado y limpieza del token al cambiar de cuenta (PR #343); alineados icono y texto de la barra lateral v2.38 (PR #376); mejorada la predicción de intención en conversaciones largas y el soporte de esfuerzo ligero GPT-5.5/5.6/6.x y `xhigh` en Gemini 4 (#374, #358, PR #357 y #359).
+- `lifecycle` Soporte para enlaces simbólicos en `.gemini` y `antigravity` con respaldo, instalación y reversión seguros ante `EXDEV` (#336, PR #353); documentado el uso y eliminación del lanzador directo en macOS (#378).
+- `accounts` Reconocimiento alternativo de correo por JWT y recuperación manual en 13 idiomas de la cuenta anterior desde la pantalla de inicio de sesión (#367, PR #368); corregidos los respaldos de TPS y capacidad de contexto en ventanas SSH (#373).
+- `ui` Filtrado dinámico de Precios según los modelos activos y ocultación automática del selector de promoción expirado, barras de búsqueda en píldora sin anillo azul interno, altura fija en tablas de Precios y Errores, y ocultación de subagentes sin atribuir finalizados en el Resumen (con acción **Limpiar sin atribuir**).
+
+### v2.19.15
+
+**Compatibilidad urgente y correcciones**
+- `compat` Adaptado al contenedor horizontal `group/plugin-row` de Antigravity v2.38.0 para apilar verticalmente Powertools y el grupo En curso (#338, #341, #360, PR #340 / #355).
+- `sidecar` Botón para reactivar Powertools añadido en la tarjeta de pausa para evitar bloqueos tras reiniciar (#351).
+- `accounts` `Marshal.Copy` movido dentro del helper C# `AgyWinCred` para corregir fallos silenciosos al añadir cuentas en Windows (#369).
+- `lifecycle` Se detienen los sidecars antiguos reiniciados durante la instalación y se congela `bootBundle` al iniciar.
+- `composer` La predicción de intención cede el paso y `Tab` cuando hay sugerencias nativas o menús `@` visibles (#366).
+- `editor` Edición en línea bloqueada durante turnos activos o en espera de aprobación y recuperación del cuadro de entrada reforzada (#326).
+- `subagents` Lectura final acotada (512 KiB) de `transcript_full.jsonl` cuando `transcript.jsonl` trunca llamadas a herramientas (#325).
+- `ui` Corregido el encogimiento horizontal SVG del halo (PR #330) y el brillo superior en burbujas tintadas (PR #328); columna de hora ampliada a 164px (PR #347).
+- `updater` Se toleran metadatos de GitLens durante las actualizaciones internas (PR #339).
+- `i18n` Saludo inicial y 4 sugerencias localizados en los 13 idiomas conservando el nombre de usuario en zh-TW (PR #333).
+
 ### v2.19.14
 
 **Correcciones y mejoras**

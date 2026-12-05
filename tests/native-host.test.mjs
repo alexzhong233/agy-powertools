@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, symlinkSync, truncateSync, utimesSync, writeFileSync } from 'node:fs';
+import { renameSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, symlinkSync, truncateSync, utimesSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
@@ -12,7 +12,7 @@ const fileMethods = ['open', 'openWithList', 'openWith', 'reveal', 'copy', 'path
 const pasteBinding = '__agyPowertoolsPasteHost';
 const pasteMethod = 'file.savePastedText';
 
-async function startHost(t, { evaluateProbe, platform = process.platform, env = {}, settings = {}, options = {} }) {
+async function startHost(t, { evaluateProbe, evaluate, platform = process.platform, env = {}, settings = {}, options = {} }) {
   const dataDir = mkdtempSync(join(tmpdir(), 'agy-host-security-'));
   const portFile = join(dataDir, 'DevToolsActivePort');
   const localFile = join(dataDir, 'Downloads sample.png');
@@ -60,6 +60,7 @@ async function startHost(t, { evaluateProbe, platform = process.platform, env = 
             __agyPowertoolsReceive: (id, value) => replies.set(id, JSON.parse(JSON.stringify(value)))
           });
         }
+        if (method === 'Runtime.evaluate' && evaluate) return { result: { value: evaluate(params) } };
         return { result: { value: false } };
       }
     })
@@ -338,4 +339,158 @@ test('Issue #264: pricedSession computes cacheSavingsUsd and multi-model breakdo
   const singlePriced = pricedSession(singleParsed, rates, { pricingMode: 'standard' });
   assert.deepEqual(singlePriced.modelBreakdown, []);
   assert.equal(singlePriced.cacheSavingsUsd, 0);
+});
+
+test('Issue #282: session.exportMarkdown RPC validates conversationId, exports local & SSH transcripts without writing to disk', async t => {
+  const appDataDir = mkdtempSync(join(tmpdir(), 'agy-host-export-md-'));
+  const previous = process.env.ANTIGRAVITY_APP_DATA_DIR;
+  process.env.ANTIGRAVITY_APP_DATA_DIR = appDataDir;
+  t.after(() => {
+    if (previous === undefined) delete process.env.ANTIGRAVITY_APP_DATA_DIR;
+    else process.env.ANTIGRAVITY_APP_DATA_DIR = previous;
+    rmSync(appDataDir, { recursive: true, force: true });
+  });
+
+  const cid = 'conv-export-282';
+  const brainDir = join(appDataDir, 'brain', cid);
+  const logs = join(brainDir, '.system_generated', 'logs');
+  mkdirSync(logs, { recursive: true });
+  writeFileSync(join(logs, 'transcript.jsonl'), [
+    JSON.stringify({ step_index: 0, type: 'USER_INPUT', created_at: '2026-05-03T01:00:00Z', content: 'Summarize build steps' }),
+    JSON.stringify({
+      step_index: 1,
+      type: 'PLANNER_RESPONSE',
+      created_at: '2026-05-03T01:00:01Z',
+      model: 'Gemini 4 Neon (High)',
+      input_tokens: 150,
+      output_tokens: 80,
+      thinking: 'Inspect package scripts first.',
+      content: 'Run `npm test` to verify everything.',
+      tool_calls: [{ name: 'read_file', args: { Path: 'package.json' } }]
+    }),
+    JSON.stringify({ step_index: 2, type: 'GENERIC', created_at: '2026-05-03T01:00:02Z', content: 'ok' })
+  ].join('\n') + '\n');
+
+  const { rpc } = await startHost(t, {
+    evaluateProbe: () => ({ result: { value: { isHub: true } } })
+  });
+
+  // 1. Valid local conversation export (default + with tools & thinking)
+  const cleanRes = await rpc('session.exportMarkdown', undefined, { conversationId: cid, title: 'Build Guide' });
+  assert.equal(cleanRes.ok, true);
+  assert.equal(cleanRes.turnCount, 1);
+  assert.match(cleanRes.filename, /^Build-Guide-\d{8}-\d{4}\.md$/);
+  assert.ok(cleanRes.markdown.includes('# Build Guide'));
+  assert.ok(cleanRes.markdown.includes('Run `npm test` to verify everything.'));
+  assert.equal(cleanRes.markdown.includes('### Tools'), false);
+  assert.equal(cleanRes.markdown.includes('<details><summary>Thinking</summary>'), false);
+
+  const fullRes = await rpc('session.exportMarkdown', undefined, {
+    conversationId: cid,
+    includeTools: true,
+    includeThinking: true,
+    title: 'Build Guide'
+  });
+  assert.equal(fullRes.ok, true);
+  assert.ok(fullRes.markdown.includes('### Tools'));
+  assert.ok(fullRes.markdown.includes('`read_file`'));
+  assert.ok(fullRes.markdown.includes('<details><summary>Thinking</summary>\n\nInspect package scripts first.\n\n</details>'));
+
+  const pathFor = conversationId => rpc('session.conversationPath', undefined, { conversationId });
+  assert.equal((await pathFor(cid)).path, join(logs, 'transcript.jsonl'));
+  renameSync(join(logs, 'transcript.jsonl'), join(logs, 'transcript_full.jsonl'));
+  assert.equal((await pathFor(cid)).path, join(logs, 'transcript_full.jsonl'));
+  assert.equal((await pathFor('missing-transcript')).path, join(appDataDir, 'brain', 'missing-transcript', '.system_generated', 'logs'));
+  assert.equal((await pathFor('../escape')).errorCode, 'INVALID_CONVERSATION_ID');
+
+  // Never writes any exported file into brain/scratch on disk
+  assert.deepEqual(readdirSync(brainDir), ['.system_generated']);
+
+  // 2. Rejects missing or invalid conversationId strictly
+  for (const badId of [undefined, '', '  ', '../etc/passwd', 'conv/sub', 'conv\\sub', 'conv id', 12345]) {
+    const res = await rpc('session.exportMarkdown', undefined, { conversationId: badId });
+    assert.ok(res.error, `expected rejection for ${JSON.stringify(badId)}`);
+    assert.equal(res.errorCode, 'INVALID_CONVERSATION_ID');
+  }
+
+  // 3. Rejects missing conversation with EMPTY_CONVERSATION
+  const missing = await rpc('session.exportMarkdown', undefined, { conversationId: 'does-not-exist-282' });
+  assert.ok(missing.error);
+  assert.equal(missing.errorCode, 'EMPTY_CONVERSATION');
+
+  // 4. SSH remote window routes session.exportMarkdown through remoteTelemetry.exportMarkdown
+  const remoteCalls = [];
+  const sshHostState = await startHost(t, {
+    evaluateProbe: () => ({ result: { value: { isHub: true, sshKind: 'ssh', sshHost: 'prod-box' } } }),
+    options: {
+      remoteTelemetry: {
+        resolveConnection: host => ({ host, configFile: '' }),
+        async conversationPath(host, { conversationId }) {
+          assert.equal(host.host, 'prod-box');
+          return { ok: true, path: `/home/test/brain/${conversationId}/transcript_full.jsonl` };
+        },
+        async exportMarkdown(host, params) {
+          remoteCalls.push({ host, params });
+          return { ok: true, filename: 'remote-20260503-0907.md', markdown: '# Remote\n\n## User\n\nHi\n', turnCount: 1 };
+        },
+        async close() {}
+      }
+    }
+  });
+  const remoteRes = await sshHostState.rpc('session.exportMarkdown', undefined, {
+    conversationId: 'remote-conv-1',
+    includeTools: true,
+    includeThinking: false,
+    title: 'Remote Chat'
+  });
+  assert.equal(remoteRes.ok, true);
+  assert.equal(remoteRes.filename, 'remote-20260503-0907.md');
+  const remotePath = await sshHostState.rpc('session.conversationPath', undefined, { conversationId: 'remote-conv-1' });
+  assert.equal(remotePath.path, '/home/test/brain/remote-conv-1/transcript_full.jsonl');
+  assert.equal(remoteCalls.length, 1);
+  assert.equal(remoteCalls[0].host.host, 'prod-box');
+  assert.deepEqual(remoteCalls[0].params, {
+    conversationId: 'remote-conv-1',
+    includeTools: true,
+    includeThinking: false,
+    title: 'Remote Chat'
+  });
+});
+
+test('previous account RPC permits only explicit recovery from a signed-out auth route', async t => {
+  const account = { id: 'previous', email: 'previous@example.com' };
+  const restored = [];
+  const pending = Promise.withResolvers();
+  const started = Promise.withResolvers();
+  t.after(() => pending.resolve({ ok: true }));
+  const location = { origin, pathname: '/c/loading' };
+  let email = '';
+  const { rpc } = await startHost(t, {
+    evaluateProbe: () => ({ result: { value: { isHub: true } } }),
+    evaluate: ({ expression }) => runInNewContext(expression, {
+      location, __agyNativeAdapter: { capabilities: () => ({ email }) }
+    }),
+    settings: { multiAccount: true },
+    options: { accountsStore: {
+      previousWorkingAccount: () => account,
+      restorePreviousAccount(id) { restored.push(id); started.resolve(); return pending.promise; }
+    } }
+  });
+  assert.deepEqual(await rpc('accounts.previousWorking'), { account: null });
+  assert.equal((await rpc('accounts.restorePrevious', undefined, { accountId: account.id })).ok, false);
+  location.pathname = '/onboarding';
+  email = 'active@example.com';
+  assert.deepEqual(await rpc('accounts.previousWorking'), { account: null });
+  email = '';
+  assert.deepEqual(await rpc('accounts.previousWorking'), { account });
+  assert.deepEqual(restored, []);
+  const first = rpc('accounts.restorePrevious', undefined, { accountId: account.id });
+  await Promise.race([started.promise, first.then(result => assert.fail(JSON.stringify(result)))]);
+  try {
+    assert.match((await rpc('accounts.restorePrevious', undefined, { accountId: account.id })).error, /正在切换账号/);
+  } finally {
+    pending.resolve({ ok: true });
+  }
+  assert.equal((await first).ok, true);
+  assert.deepEqual(restored, [account.id]);
 });

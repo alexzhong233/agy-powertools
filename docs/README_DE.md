@@ -224,6 +224,35 @@ Alle Einstellungen greifen sofort unter **Powertools -> Einstellungen** und werd
 
 ## Changelog
 
+### v2.19.16
+
+**Standardwerte und wichtige Änderungen**
+- `settings` **Status-Updates** (zusammen mit paralleler Suche und Kontextlimit-Überschreibung) sind bei Neuinstallationen und nach Zurücksetzen nun standardmäßig aus; gespeicherte Nutzerkonfigurationen bleiben unverändert. Das gebündelte `rules/AGENTS.md` samt Schalter wurde entfernt.
+
+**Neue Funktionen**
+- `export` Das Kontextmenü in der Seitenleiste bietet nun das Modal **Als Markdown exportieren** (optional mit Tool-Aufrufen und Gedankengängen, `.md`-Download und Kopieren) sowie **Unterhaltungspfad kopieren** (#282, #361, PR #363).
+
+**Kompatibilität und Fehlerbehebungen**
+- `i18n` Vollständige 13-Sprachen-Abdeckung für Antigravity v2.37 und v2.38 (Einstellungen, Menüs, Tooltips; #349, PR #350 und #365); TreeWalker-Pruning für `<input>`/`<textarea>`-Platzhalter behoben (#384) und Powertools-Wurzeln schnell übersprungen, um Verzögerungen in den Einstellungen zu beseitigen.
+- `composer` Routing beim Ziehen und Einfügen großer Dateien (>20 MB) korrigiert, Diktat-OAuth-Berechtigungen wiederhergestellt und Token-Bereinigung beim Kontowechsel ergänzt (PR #343); v2.38-Seitenleistenausrichtung korrigiert (PR #376); Absichtsvorhersage in langen Chats sowie leichte GPT-5.5/5.6/6.x-Denkstufen und Gemini 4 `xhigh` verbessert (#374, #358, PR #357 und #359).
+- `lifecycle` Symlinks für `.gemini` und `antigravity` sowie `EXDEV`-sichere Sicherung, Installation und Wiederherstellung über Laufwerke hinweg unterstützt (#336, PR #353); Hinweise zur macOS-Direktstart-App ergänzt (#378).
+- `accounts` JWT-E-Mail-Fallback und manuelle 13-Sprachen-Wiederherstellung des vorherigen Kontos auf dem Anmeldebildschirm ergänzt (#367, PR #368); SSH-Remote-TPS- und Kontextkapazitäts-Fallback behoben (#373).
+- `ui` Preisliste dynamisch nach aktiven Modellen gefiltert und abgelaufene Promo-Umschalter ausgeblendet, Pill-Suchfelder ohne inneren blauen Fokusring gestaltet, feste Tabellenzeilenhöhen gesetzt und beendete nicht zugeordnete Subagenten in der Übersicht ausgeblendet (mit **Nicht zugeordnete löschen** im Subagenten-Bereich).
+
+### v2.19.15
+
+**Dringende Kompatibilität und Fehlerbehebungen**
+- `compat` Antigravity v2.38.0 Seitenleisten-Wrapper `group/plugin-row` angepasst, damit Powertools und die Gruppe Laufend wieder vertikal gestapelt werden (#338, #341, #360, PR #340 / #355).
+- `sidecar` Schaltfläche zum erneuten Aktivieren auf der Pausenkarte hinzugefügt, um Neustart-Blockaden zu beheben (#351).
+- `accounts` `Marshal.Copy` in die C#-Klasse `AgyWinCred` verschoben, um stille Windows-Anmeldefehler unter Electron Node zu beheben (#369).
+- `lifecycle` Während der Installation neu gestartete alte Sidecars vor dem Reaktivieren gestoppt und `bootBundle` beim Start eingefroren.
+- `composer` Überlappung von Absichtsvorhersage und nativen Vorschlägen oder `@`-Menüs behoben (#366).
+- `editor` Inline-Bearbeitung während laufender oder wartender Züge geschützt und Wiederherstellung des Eingabefelds gehärtet (#326).
+- `subagents` Begrenztes Lesen von `transcript_full.jsonl` (max. 512 KiB) bei gekürzten Tool-Aufrufen ergänzt (#325).
+- `ui` Halo-SVG-Stauchung (PR #330) und obere Kante bei getönten Nutzerblasen (PR #328) behoben; Zeitspalte auf 164px verbreitert (PR #347).
+- `updater` GitLens-Metadaten bei In-App-Updates toleriert (PR #339).
+- `i18n` Startseiten-Begrüßung und 4 Vorschläge in allen 13 Sprachen lokalisiert, Benutzernamen in zh-TW unverändert beibehalten (PR #333).
+
 ### v2.19.14
 
 **Fehlerbehebungen und Verbesserungen**

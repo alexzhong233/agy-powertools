@@ -215,6 +215,35 @@ Her ayar **Powertools -> Ayarlar** altında canlı olarak uygulanır ve otomatik
 <a id="surum-notlari"></a>
 ## Sürüm Notları
 
+### v2.19.16
+
+**Varsayılanlar ve önemli değişiklikler**
+- `settings` Yeni kurulumlarda ve sıfırlamalarda **Aşama güncellemeleri** (paralel arama kuralları ve bağlam sınırı geçersiz kılma ile birlikte) artık varsayılan olarak kapalıdır; mevcut kullanıcıların kayıtlı ayarları korunur. Yerleşik `rules/AGENTS.md` dosyası ve anahtarı kaldırıldı.
+
+**Yeni özellikler**
+- `export` Kenar çubuğu sohbet sağ tık menüsüne **Markdown olarak dışa aktar** penceresi (isteğe bağlı araç çağrıları ve düşünme blokları, `.md` indirme ve panoya kopyalama) ve **Sohbet yolunu kopyala** eklendi (#282, #361, PR #363).
+
+**Uyumluluk ve hata düzeltmeleri**
+- `i18n` Antigravity v2.37 ve v2.38 yeni Ayarlar, menüler ve ipuçları 13 dilde tamamlandı (#349, PR #350 ve #365); `<input>`/`<textarea>` yer tutucularını atlayan TreeWalker budaması düzeltildi (#384) ve Ayarlar gecikmesini gidermek için Powertools kökleri hızlı atlandı.
+- `composer` >20 MB dosya sürükle-bırak ve yapıştırma yönlendirmesi düzeltildi, dikte OAuth kapsamları geri yüklendi ve geçişte belirteç temizliği eklendi (PR #343); v2.38 kenar çubuğu simge ve metin hizalaması düzeltildi (PR #376); uzun sohbet niyet tahmini ile GPT-5.5/5.6/6.x hafif akıl yürütme ve Gemini 4 `xhigh` desteği geliştirildi (#374, #358, PR #357 ve #359).
+- `lifecycle` `.gemini` ve `antigravity` sembolik bağlantıları ile birimler arası `EXDEV` güvenli yedekleme/kurulum/geri alma desteklendi (#336, PR #353); macOS doğrudan başlatıcı kullanımı ve kaldırma notları eklendi (#378).
+- `accounts` JWT e-posta geri dönüş tanıma ve oturum açma ekranında 13 dilde önceki hesabı manuel kurtarma eklendi (#367, PR #368); SSH uzak pencerelerinde TPS ve bağlam kapasitesi geri dönüşleri düzeltildi (#373).
+- `ui` Fiyatlandırma canlı modellere göre dinamik filtrelendi ve süresi dolan promosyon anahtarı gizlendi, iç mavi odak halkası olmayan yerel hap arama çubukları ve sabit tablo satır yükseklikleri uygulandı, Genel Bakış’ta tamamlanmış atanmamış alt aracılar gizlendi (**Atanmamışları temizle** eklendi).
+
+### v2.19.15
+
+**Acil uyumluluk ve hata düzeltmeleri**
+- `compat` Antigravity v2.38.0 yatay `group/plugin-row` sarmalayıcısına uyum sağlandı; Powertools ve Çalışan grubu yeniden dikey sıralanır (#338, #341, #360, PR #340 / #355).
+- `sidecar` Duraklatma kartına Powertools’u yeniden etkinleştirme düğmesi eklenerek yeniden başlatma kilitlenmesi giderildi (#351).
+- `accounts` Windows kimlik bilgisi `Marshal.Copy` işlemi `AgyWinCred` C# sınıfına taşınarak Electron Node hesap ekleme hatası düzeltildi (#369).
+- `lifecycle` Kurulum sırasında yeniden başlayan eski sidecar durdurulur ve `bootBundle` başlangıçta dondurulur.
+- `composer` Yerel öneriler veya `@` menüsü görünürken niyet tahmini katmanı ve `Tab` geri çekilir (#366).
+- `editor` Çalışan veya onay bekleyen turlarda satır içi düzenleme engellendi ve giriş kutusu kurtarması güçlendirildi (#326).
+- `subagents` `transcript.jsonl` araç çağrılarını kestiğinde `transcript_full.jsonl` sonundan en fazla 512 KiB okunur (#325).
+- `ui` Hale SVG yatay daralması (PR #330) ve renkli kullanıcı balonu üst parlaması (PR #328) giderildi; saat sütunu 164px oldu (PR #347).
+- `updater` Uygulama içi güncelleme doğrulamasında GitLens üst verileri tolere edildi (PR #339).
+- `i18n` Ana sayfa karşılaması ve 4 yerel öneri 13 dilde yerelleştirildi, zh-TW kullanıcı adı aynen korundu (PR #333).
+
 ### v2.19.14
 
 **Hata düzeltmeleri ve iyileştirmeler**

@@ -229,6 +229,35 @@ Mọi thiết lập áp dụng trực tiếp trong **Powertools -> Cài đặt**
 <a id="lich-su-phien-ban"></a>
 ## Lịch sử phiên bản
 
+### v2.19.16
+
+**Mặc định và thay đổi quan trọng**
+- `settings` **Báo cáo theo giai đoạn** (cùng quy tắc tìm kiếm song song và giới hạn ngữ cảnh) hiện tắt theo mặc định khi cài mới hoặc đặt lại, đồng thời giữ nguyên cấu hình đã lưu của người dùng cũ. Gỡ bỏ tệp quy tắc tích hợp `rules/AGENTS.md` và công tắc tương ứng.
+
+**Tính năng mới**
+- `export` Thêm hộp thoại **Xuất Markdown** (tùy chọn kèm lời gọi công cụ và khối suy luận, tải `.md` hoặc sao chép) và **Sao chép đường dẫn cuộc trò chuyện** vào menu ngữ cảnh hội thoại ở thanh bên (#282, #361, PR #363).
+
+**Tương thích và sửa lỗi**
+- `i18n` Hoàn thiện bản địa hóa 13 ngôn ngữ cho Cài đặt, menu và chú giải mới trên Antigravity v2.37 và v2.38 (#349, PR #350 và #365); sửa lỗi TreeWalker bỏ qua placeholder của `<input>`/`<textarea>` (#384) và bỏ qua nhanh gốc Powertools để hết giật trang Cài đặt.
+- `composer` Sửa định tuyến kéo thả và dán tệp lớn (>20 MB), khôi phục phạm vi OAuth đọc chính tả và dọn token khi đổi tài khoản (PR #343); căn chỉnh biểu tượng thanh bên v2.38 (PR #376); cải thiện dự đoán ý định cho hội thoại dài cùng mức suy luận nhẹ GPT-5.5/5.6/6.x và `xhigh` cho Gemini 4 (#374, #358, PR #357 và #359).
+- `lifecycle` Hỗ trợ liên kết mềm cho thư mục `.gemini` và `antigravity` cùng sao lưu/cài đặt/hoàn tác an toàn `EXDEV` khác phân vùng (#336, PR #353); bổ sung hướng dẫn dùng và gỡ biểu tượng khởi chạy trực tiếp macOS (#378).
+- `accounts` Bổ sung nhận diện email dự phòng từ JWT và nút khôi phục tài khoản trước đó bằng 13 ngôn ngữ trên màn hình đăng nhập (#367, PR #368); sửa hiển thị dự phòng TPS và dung lượng ngữ cảnh trên cửa sổ SSH (#373).
+- `ui` Lọc bảng Giá theo mô hình đang khả dụng và tự ẩn nút ưu đãi đã hết hạn, đồng bộ thanh tìm kiếm dạng viên thuốc không viền xanh bên trong, cố định chiều cao hàng bảng và ẩn tác nhân phụ chưa gán đã hoàn tất trong Tổng quan (thêm nút **Xóa mục chưa gán**).
+
+### v2.19.15
+
+**Tương thích khẩn cấp và sửa lỗi**
+- `compat` Hỗ trợ khung bọc ngang `group/plugin-row` của Antigravity v2.38.0 để Powertools và nhóm Đang chạy xếp dọc trở lại (#338, #341, #360, PR #340 / #355).
+- `sidecar` Thêm nút bật lại Powertools ngay trên thẻ tạm dừng để tránh kẹt sau khi khởi động lại (#351).
+- `accounts` Đưa `Marshal.Copy` vào lớp C# `AgyWinCred` để sửa lỗi thêm tài khoản thất bại âm thầm trên Windows Electron Node (#369).
+- `lifecycle` Dừng sidecar cũ khởi chạy xen ngang khi cài đè và đóng băng bản chụp `bootBundle` lúc khởi động.
+- `composer` Nhường lớp phủ dự đoán ý định và phím `Tab` khi gợi ý gốc hoặc menu `@` đang hiển thị (#366).
+- `editor` Chặn sửa tin nhắn tại chỗ khi lượt đang chạy hoặc chờ duyệt và tăng cường khôi phục khung nhập (#326).
+- `subagents` Đọc giới hạn cuối tệp `transcript_full.jsonl` (tối đa 512 KiB) khi `transcript.jsonl` cắt ngắn lời gọi công cụ (#325).
+- `ui` Sửa co ngang SVG vòng sáng (PR #330), viền sáng đỉnh bong bóng người dùng tô màu (PR #328) và mở rộng cột giờ lên 164px (PR #347).
+- `updater` Chấp nhận siêu dữ liệu GitLens khi xác minh cập nhật trong ứng dụng (PR #339).
+- `i18n` Bản địa hóa lời chào trang chủ và 4 gợi ý gốc trên đủ 13 ngôn ngữ, giữ nguyên tên người dùng ở zh-TW (PR #333).
+
 ### v2.19.14
 
 **Sửa lỗi và cải tiến**
