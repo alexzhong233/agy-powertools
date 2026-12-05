@@ -455,6 +455,7 @@ test('PR #175 title auto-renamer has zero idle cost when disabled, renames new t
     // 2. Lifecycle spy verifying sync() on startup + all 5 mutation RPCs, and stop() on shutdown
     let syncCount = 0;
     let stopCount = 0;
+    const retitled = [];
     const dir2 = join(dir, 'spy');
     stop2 = startNativeIntegration({
       portFile,
@@ -464,7 +465,8 @@ test('PR #175 title auto-renamer has zero idle cost when disabled, renames new t
       titleRenamer: {
         sync() { syncCount += 1; },
         stop() { stopCount += 1; },
-        async pollOnce() { return { ok: true, renamed: 0 }; }
+        async pollOnce() { return { ok: true, renamed: 0 }; },
+        async retitleConversation(id) { retitled.push(id); return { ok: true }; }
       },
       aiProvidersStore: {
         list: () => [],
@@ -480,6 +482,11 @@ test('PR #175 title auto-renamer has zero idle cost when disabled, renames new t
     await mock2.attachContext();
 
     assert.equal(syncCount, 1, 'sync() called once on startup');
+    assert.equal((await mock2.rpc(90, { method: 'beta.retitleConversation' })).code, 'no-conversation');
+    assert.equal((await mock2.rpc(91, { method: 'beta.retitleConversation', conversationId: '../invalid' })).code, 'no-conversation');
+    assert.deepEqual(retitled, []);
+    assert.equal((await mock2.rpc(92, { method: 'beta.retitleConversation', conversationId: 'explicit-conversation' })).ok, true);
+    assert.deepEqual(retitled, ['explicit-conversation']);
 
     await mock2.rpc(10, { method: 'settings.set', settings: { compact: false } });
     assert.equal(syncCount, 2, 'sync() called on settings.set');
@@ -997,7 +1004,7 @@ test('betaTranslateTargetLang resolves host RPC fallbacks and aborts in-flight r
   }
 });
 
-test('animation frame rate changes propagate between local and SSH windows', async () => {
+test('local and SSH windows share animation settings but WebDAV RPCs require local beta', async () => {
   const dir = mkdtempSync(join(tmpdir(), 'agy-motion-windows-'));
   const portFile = join(dir, 'port');
   writeFileSync(portFile, '12349\n');
@@ -1023,6 +1030,14 @@ test('animation frame rate changes propagate between local and SSH windows', asy
     await Promise.all([local.attachContext(), ssh.attachContext()]);
     assert.equal((await local.rpc(1, { method: 'settings.set', settings: { animationFps: 45 } })).animationFps, 45);
     assert.equal((await ssh.rpc(2, { method: 'settings.set', settings: { animationFps: 15 } })).animationFps, 15);
+    assert.deepEqual(await local.rpc(3, { method: 'webdav.status' }), { enabled: false, passwordSaved: false });
+    const configuration = { method: 'webdav.configure', settings: { webdavEnabled: true } };
+    assert.equal((await local.rpc(4, configuration)).errorCode, 'webdavDisabled');
+    await local.rpc(5, { method: 'settings.set', settings: { updateChannel: 'beta' } });
+    assert.equal((await ssh.rpc(3, configuration)).errorCode, 'webdavSsh');
+    assert.equal((await local.rpc(6, configuration)).settings.webdavEnabled, true);
+    assert.deepEqual(await local.rpc(7, { method: 'webdav.status' }), { enabled: true, passwordSaved: false });
+    assert.equal((await ssh.rpc(4, { method: 'webdav.status' })).errorCode, 'webdavSsh');
     for (const window of [local, ssh]) {
       assert.ok(window.client.evals.includes('globalThis.__agyPowertools?.setAnimationFps?.(45)'));
       assert.ok(window.client.evals.includes('globalThis.__agyPowertools?.setAnimationFps?.(15)'));
@@ -1035,14 +1050,14 @@ test('animation frame rate changes propagate between local and SSH windows', asy
 });
 
 
-test('settings RPCs synchronize installed MCP, skills and rules', async t => {
+test('settings RPCs synchronize installed MCP and skills', async t => {
   const home = mkdtempSync(join(tmpdir(), 'agy-optional-settings-'));
   const paths = installationPaths(home);
   let stop;
   t.after(async () => { await stop?.(); rmSync(home, { recursive: true, force: true }); });
   const receipt = writePackage(collectPackage(resolve('.')), paths.installed);
   atomicJson(join(paths.installed, '.agy-install.json'), receipt);
-  createSettingsStore(paths.data).set({ bundledRules: false });
+  mkdirSync(paths.data, { recursive: true });
   const origin = 'https://127.0.0.1:5031';
   const mock = createMockCdpClient({ origin });
   const portFile = join(paths.data, 'debug-port');
@@ -1060,20 +1075,18 @@ test('settings RPCs synchronize installed MCP, skills and rules', async t => {
   const installed = path => existsSync(join(paths.installed, path));
   assert.equal(installed('mcp_config.json'), false);
   assert.equal(installed('rules/AGENTS.md'), false);
-  const set = await mock.rpc(1, { method: 'settings.set', settings: { externalSubagents: true, bundledRules: false } });
-  assert.equal(set.bundledRules, false);
+  await mock.rpc(1, { method: 'settings.set', settings: { externalSubagents: true } });
   assert.equal(installed('mcp_config.json'), true);
   assert.equal(installed('skills/external-subagent/SKILL.md'), true);
   assert.equal(installed('rules/AGENTS.md'), false);
   const imported = await mock.rpc(2, { method: 'settings.import', payload: {
     format: SETTINGS_EXPORT_FORMAT, schemaVersion: SETTINGS_EXPORT_SCHEMA_VERSION,
-    settings: { responseBranch: false, bundledRules: true }
+    settings: { responseBranch: false }
   } });
-  assert.equal(imported.settings.bundledRules, true);
+  assert.equal(imported.settings.responseBranch, false);
   assert.equal(installed('skills/branch-session/SKILL.md'), false);
-  assert.equal(installed('rules/AGENTS.md'), true);
-  const reset = await mock.rpc(3, { method: 'settings.reset' });
-  assert.equal(reset.bundledRules, true);
+  assert.equal(installed('rules/AGENTS.md'), false);
+  await mock.rpc(3, { method: 'settings.reset' });
   assert.equal(installed('mcp_config.json'), false);
   assert.equal(installed('skills/external-subagent/SKILL.md'), false);
   assert.equal(installed('skills/branch-session/SKILL.md'), true);

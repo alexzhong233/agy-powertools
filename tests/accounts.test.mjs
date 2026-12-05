@@ -20,6 +20,7 @@ import {
 import { createAccountsStore } from '../lib/accounts.mjs';
 import { createQuotaTracker } from '../lib/quota.mjs';
 import { toZhTw } from '../lib/zh-tw.mjs';
+import { getLocalePack, SUPPORTED_LANGUAGES } from '../lib/locales/index.mjs';
 
 function createFakeVault(initial = {}, hashOf = v => `H_${String(v)}`) {
   const slots = new Map(Object.entries(initial));
@@ -357,6 +358,7 @@ function createPanelHarness(accountsData, opts = {}, hooks = {}) {
     __agyToZhTw: toZhTw,
     ...(hooks.i18n ? { __agyI18n: hooks.i18n } : {}),
     window: hooks.window || { addEventListener() {}, removeEventListener() {} },
+    ...hooks.browserGlobals,
     location: { pathname: '/' },
     ...(hooks.localStorage ? { localStorage: hooks.localStorage } : {}),
     document: hooks.document || { createElement: () => ({ dataset: {}, remove() {} }), head: { append() {} }, querySelector: hooks.querySelector || (() => null) },
@@ -390,7 +392,7 @@ function createPanelHarness(accountsData, opts = {}, hooks = {}) {
     motion: hooks.motion,
     bindings: hooks.bindings || undefined,
     t: v => v,
-    defaults: currentOpts,
+    defaults: hooks.defaults || currentOpts,
     options: () => currentOpts,
     fxRate: () => (typeof hooks.fxRate === 'function' ? hooks.fxRate() : hooks.fxRate),
     fxRates: () => (typeof hooks.fxRates === 'function' ? hooks.fxRates() : hooks.fxRates),
@@ -426,7 +428,8 @@ function createPanelHarness(accountsData, opts = {}, hooks = {}) {
       return hooks.refreshAccountQuotasImpl ? hooks.refreshAccountQuotasImpl(id) : Promise.resolve({ ok: true });
     },
     refreshAccountCredentials: id => { hooks.onRefreshCredentials?.(id); return Promise.resolve({ ok: true }); },
-    switchAccount: id => (hooks.switchAccountImpl ? hooks.switchAccountImpl(id) : Promise.resolve({ ok: true })),
+    switchingInProgress: () => Boolean(hooks.switchingInProgress?.()),
+    switchAccount: (id, options) => (hooks.switchAccountImpl ? hooks.switchAccountImpl(id, options) : Promise.resolve({ ok: true })),
     startAddAccount: alias => (hooks.startAddAccountImpl ? hooks.startAddAccountImpl(alias) : Promise.resolve({ ok: true })),
     loginSession: () => (hooks.loginSession ? hooks.loginSession() : { active: false, authUrl: '', mode: 'none', canSwitchToAuthCode: false }),
     onLoginSessionChange: cb => (hooks.onLoginSessionChange ? hooks.onLoginSessionChange(cb) : () => {}),
@@ -517,7 +520,7 @@ function createPanelHarness(accountsData, opts = {}, hooks = {}) {
     if (typeof node === 'object') {
       if (typeof node.type === 'function') return collectText(renderChild(node));
       const children = Array.isArray(node.children) ? node.children : [node.children];
-      return [collectText(children), collectText(node.props?.label), collectText(node.props?.rightElement), collectText(node.props?.extraContent)].filter(Boolean).join(' ');
+      return [collectText(children), collectText(node.props?.label), collectText(node.props?.rightElement), collectText(node.props?.headerRight), collectText(node.props?.extraContent)].filter(Boolean).join(' ');
     }
     return '';
   }
@@ -526,7 +529,7 @@ function createPanelHarness(accountsData, opts = {}, hooks = {}) {
     if (Array.isArray(node)) { for (const item of node) { const r = find(item, id); if (r) return r; } return null; }
     if (node.props?.['data-testid'] === id) return node;
     if (typeof node.type === 'function') return find(renderChild(node), id);
-    for (const value of [...(Array.isArray(node.children) ? node.children : [node.children]), node.props?.label, node.props?.rightElement, node.props?.extraContent]) {
+    for (const value of [...(Array.isArray(node.children) ? node.children : [node.children]), node.props?.label, node.props?.rightElement, node.props?.headerRight, node.props?.extraContent]) {
       const r = find(value, id);
       if (r) return r;
     }
@@ -537,7 +540,7 @@ function createPanelHarness(accountsData, opts = {}, hooks = {}) {
     if (Array.isArray(node)) { for (const item of node) findAll(item, pred, out); return out; }
     if (pred(node)) out.push(node);
     if (typeof node.type === 'function') return findAll(renderChild(node), pred, out);
-    for (const value of [...(Array.isArray(node.children) ? node.children : [node.children]), node.props?.label, node.props?.rightElement, node.props?.extraContent]) {
+    for (const value of [...(Array.isArray(node.children) ? node.children : [node.children]), node.props?.label, node.props?.rightElement, node.props?.headerRight, node.props?.extraContent]) {
       findAll(value, pred, out);
     }
     return out;
@@ -546,6 +549,7 @@ function createPanelHarness(accountsData, opts = {}, hooks = {}) {
     renderOverview: dashboard => { activeComponent = 'overview'; hookIdx = 0; return panels.Overview({ dashboard }); },
     renderEventTable: (dashboard, errors = false) => { activeComponent = errors ? 'errors' : 'requests'; hookIdx = 0; return panels.EventTable({ dashboard, errors }); },
     renderSwitcher: () => { activeComponent = 'switcher'; hookIdx = 0; return panels.AccountSwitcher(); },
+    renderRecovery: account => { activeComponent = 'recovery'; hookIdx = 0; return resolveBoundaryTree(panels.PreviousAccountRecovery({ account })); },
     renderQuickPopover: () => { activeComponent = 'quick-popover'; hookIdx = 0; return panels.QuickPopover(); },
     renderPage: () => { activeComponent = 'page'; hookIdx = 0; return panels.Page(); },
     renderOverviewQuota: () => { activeComponent = 'overview-quota'; hookIdx = 0; return panels.OverviewQuota(); },
@@ -555,7 +559,8 @@ function createPanelHarness(accountsData, opts = {}, hooks = {}) {
     renderQuotas: () => { activeComponent = 'quotas'; hookIdx = 0; return panels.Quotas(); },
     renderPricing: dashboard => { activeComponent = 'pricing'; hookIdx = 0; return panels.Pricing({ dashboard }); },
     renderSettings: () => { activeComponent = 'settings'; hookIdx = 0; return panels.Settings(); },
-    renderSidebar: () => { activeComponent = 'sidebar'; hookIdx = 0; return panels.Sidebar(); },
+    setOptions: patch => Object.assign(currentOpts, patch),
+    renderSidebar: props => { activeComponent = 'sidebar'; hookIdx = 0; return panels.Sidebar(props); },
     renderProgress: () => { activeComponent = 'progress'; hookIdx = 0; return panels.Progress(); },
     renderAbout: () => { activeComponent = 'about'; hookIdx = 0; return panels.About(); },
     unmountComponent: name => { for (const k of [...componentStates.keys()]) if (k === name || k.startsWith(`${name}>`)) componentStates.delete(k); },
@@ -3128,7 +3133,7 @@ test('Advanced tab, inline (Beta) tags, uniform Select dropdowns, Custom Provide
   // 3. Empty providers list + disabled model assignment triggers
   assert.ok(ui.find(tree, 'agy-ai-providers-empty'));
   assert.equal(ui.find(tree, 'agy-model-assign-trigger-default').props.disabled, true);
-  assert.ok(ui.collectText(ui.find(tree, 'agy-model-assign-trigger-default')).includes('请先添加供应商'));
+  assert.ok(ui.collectText(ui.find(tree, 'agy-model-assign-trigger-default')).includes('未配置模型'));
   assert.equal(/[\u00b7\u2022\u2027\u30fb]/.test(ui.collectText(tree)), false);
 
   // 4. Open Add Provider modal: 4 protocols reusing .pt-price-mode, eye key toggle, fetch models picker, test connection, and save
@@ -3219,25 +3224,57 @@ test('Advanced tab, inline (Beta) tags, uniform Select dropdowns, Custom Provide
   assert.equal(ui.find(tree, 'agy-ai-provider-modal'), null);
 
   // 6. Unified Model Selection pickers assign "providerId::modelId" and support "Follow default model"
-  const defTrigger = ui.find(tree, 'agy-model-assign-trigger-default');
+  const providerSection = ui.find(tree, 'agy-ai-providers-section');
+  for (const slot of ['translate', 'predict', 'enhance']) {
+    assert.equal(ui.find(providerSection, `agy-model-assign-trigger-${slot}`), null);
+  }
+  const defTrigger = ui.find(providerSection, 'agy-model-assign-trigger-default');
   assert.equal(defTrigger.props.disabled, false);
   defTrigger.props.onClick();
   tree = ui.renderSettings();
   const defPicker = ui.find(tree, 'agy-model-assign-picker-default');
   assert.ok(defPicker);
+  assert.ok(ui.find(defPicker, 'agy-ext-picker-rail-prov-1'));
+  assert.equal(ui.find(defPicker, 'agy-ext-picker-rail-codex'), null);
+  assert.equal(ui.find(defPicker, 'agy-external-effort-list'), null);
   const defOpts = ui.findAll(defPicker, n => n.props?.['data-testid'] === 'agy-model-assign-option-default');
   assert.equal(defOpts.length, 2);
   defOpts[0].props.onClick();
   assert.deepEqual({ ...changes.at(-1) }, { betaAiModel: 'prov-1::gpt-4o-mini' });
 
+  ui.setOptions({ betaThinkingEngine: 'ai', betaComposerPredict: true, betaPromptEnhance: true });
   tree = ui.renderSettings();
+  for (const slot of ['translate', 'predict', 'enhance']) {
+    assert.match(ui.collectText(ui.find(tree, `agy-model-assign-trigger-${slot}`)), /跟随默认模型.*gpt-4o-mini/);
+  }
   ui.find(tree, 'agy-model-assign-trigger-translate').props.onClick();
   tree = ui.renderSettings();
   const trPicker = ui.find(tree, 'agy-model-assign-picker-translate');
   assert.ok(ui.find(trPicker, 'agy-model-assign-follow-translate'));
-  const trOpts = ui.findAll(trPicker, n => n.props?.['data-testid'] === 'agy-model-assign-option-translate');
-  trOpts[1].props.onClick();
+  const search = ui.find(trPicker, 'agy-model-assign-search-translate');
+  assert.equal(search.props.autoFocus, true);
+  search.props.onChange({ target: { value: 'gpt-4.1' } });
+  tree = ui.renderSettings();
+  assert.equal(ui.findAll(tree, n => n.props?.['data-testid'] === 'agy-model-assign-option-translate').length, 1);
+  ui.find(tree, 'agy-model-assign-search-translate').props.onKeyDown({ key: 'Enter', preventDefault() {} });
   assert.deepEqual({ ...changes.at(-1) }, { betaAiTranslateModel: 'prov-1::gpt-4.1' });
+  tree = ui.renderSettings();
+  assert.ok(ui.find(tree, 'agy-model-assign-picker-translate'));
+  ui.find(tree, 'agy-ext-picker-rail-auto').props.onClick();
+  tree = ui.renderSettings();
+  ui.find(tree, 'agy-model-assign-follow-translate').props.onClick();
+  tree = ui.renderSettings();
+  assert.equal(changes.at(-1).betaAiTranslateModel, '');
+  assert.match(ui.collectText(ui.find(tree, 'agy-model-assign-trigger-translate')), /跟随默认模型.*gpt-4o-mini/);
+  const shell = ui.findAll(tree, n => n.props?.['data-agy-powertools-root'] === 'unified-model-picker')[0];
+  let stopped = false;
+  shell.props.onKeyDown({ key: 'Escape', preventDefault() {}, stopPropagation() { stopped = true; } });
+  tree = ui.renderSettings();
+  assert.equal(stopped, true);
+  assert.equal(ui.find(tree, 'agy-model-assign-picker-translate'), null);
+  ui.setOptions({ betaAiTranslateModel: 'prov-1::removed-model' });
+  tree = ui.renderSettings();
+  assert.match(ui.collectText(ui.find(tree, 'agy-model-assign-warning-translate')), /找不到已配置的模型/);
 
   // Delete provider updates list cleanly
   tree = ui.renderSettings();
@@ -3246,6 +3283,9 @@ test('Advanced tab, inline (Beta) tags, uniform Select dropdowns, Custom Provide
   tree = ui.renderSettings();
   assert.deepEqual(deletedIds, ['prov-1']);
   assert.ok(ui.find(tree, 'agy-ai-providers-empty'));
+  for (const slot of ['default', 'translate', 'predict', 'enhance']) {
+    assert.ok(ui.find(tree, `agy-model-assign-warning-${slot}`));
+  }
 
   // 7. QuickPopover nested overlay guard protects ai-provider-modal and model-assign-picker
   for (const selectorMatch of ['[data-testid="agy-ai-provider-modal"]', '[data-testid^="agy-model-assign-picker"]']) {
@@ -4777,7 +4817,7 @@ test('Powertools Subagents Context Ring, Context/Speed popovers, Codex terminal 
   assert.ok(refreshBtn);
   refreshBtn.props.onClick();
   await new Promise(r => setImmediate(r));
-  assert.deepEqual({ ...listCalls.at(-1) }, { forceCodexCatalog: true, forceCodebuddyCatalog: true });
+  assert.deepEqual({ ...listCalls.at(-1) }, { forceCodexCatalog: true });
 
   // Pick codex::cpa/GPT-6.2-Astra -> keeps 3-column popover open & reveals ONLY its 4 declared levels in right Thinking Level pane!
   ui.find(picker, 'agy-setting-externalWorkerTarget-option-codex::cpa/GPT-6.2-Astra').props.onClick();
@@ -5095,16 +5135,15 @@ test('Issue #228 follow-up: custom provider thinking levels match model capabili
   tree = ui.renderSettings();
   assert.equal(ui.collectText(ui.find(tree, 'agy-setting-externalWorkerTarget-effort-badge')).trim(), 'High');
 
-  // Switch to gemini-4-neon -> preserves high, exposes default/low/medium/high, hides none and xhigh
+  // Gemini 4 Neon keeps High selected and exposes XHigh.
   ui.find(tree, 'agy-setting-externalWorkerTarget-option-prov-cpa::gemini-4-neon').props.onClick();
   assert.deepEqual({ ...changes.at(-1) }, { externalWorkerTarget: 'prov-cpa::gemini-4-neon' });
   tree = ui.renderSettings();
   pane = ui.find(tree, 'agy-external-effort-pane');
-  for (const lvl of ['default', 'low', 'medium', 'high']) {
+  for (const lvl of ['default', 'low', 'medium', 'high', 'xhigh']) {
     assert.ok(ui.find(pane, `agy-setting-externalWorkerEffort-${lvl}`), `gemini-4-neon should expose ${lvl}`);
   }
   assert.equal(ui.find(pane, 'agy-setting-externalWorkerEffort-none'), null);
-  assert.equal(ui.find(pane, 'agy-setting-externalWorkerEffort-xhigh'), null);
 
   // Switch to fixed-effort alias gemini-3.8-flash-high -> clears effort and shows unsupported notice
   ui.find(tree, 'agy-setting-externalWorkerTarget-option-prov-cpa::gemini-3.8-flash-high').props.onClick();
@@ -5770,7 +5809,7 @@ test('OverviewExternalWorkers, DockedSubagentPane, and Settings isolate subagent
 
   const workerA = { sessionId: 'sub_a1', parentConversationId: 'conv-a', role: 'Alpha Worker', backend: 'api', model: 'gpt-test', status: 'running', usage: { inputTokens: 1000, outputTokens: 200, totalTokens: 1200 } };
   const workerC = { sessionId: 'sub_c1', parentConversationId: 'conv-c', role: 'Gamma Worker', backend: 'codex', model: 'gpt-5.4', status: 'completed', usage: { inputTokens: 2000, outputTokens: 400, totalTokens: 2400 } };
-  const workerLegacy = { sessionId: 'sub_legacy', role: 'Legacy Unscoped', backend: 'api', model: 'gpt-test', status: 'completed', usage: { inputTokens: 500, outputTokens: 100, totalTokens: 600 } };
+  const workerLegacy = { sessionId: 'sub_legacy', role: 'Legacy Unscoped', backend: 'api', model: 'gpt-test', status: 'running', usage: { inputTokens: 500, outputTokens: 100, totalTokens: 600 } };
   const allWorkers = [workerA, workerC, workerLegacy];
 
   const scopedResponse = opts => {
@@ -5794,7 +5833,7 @@ test('OverviewExternalWorkers, DockedSubagentPane, and Settings isolate subagent
     {
       state: () => ({ conversationId: currentConvId, contextWindow: { maxTokens: 200000 } }),
       useEffect: fn => runEffects.push(fn),
-      externalWorkers: () => ({ active: [workerA], recent: [workerC, workerLegacy], totalActiveCount: 1, totalRecentCount: 2 }),
+      externalWorkers: () => ({ active: [workerA, workerLegacy], recent: [workerC], totalActiveCount: 2, totalRecentCount: 1 }),
       externalWorkerDetail: id => allWorkers.find(w => w.sessionId === id) || null,
       getExternalWorkerStatus: async opts => {
         statusRequests.push(opts || {});
@@ -5822,7 +5861,7 @@ test('OverviewExternalWorkers, DockedSubagentPane, and Settings isolate subagent
   // 2. Switching to conv-b keeps only the unattributed worker visible.
   currentConvId = 'conv-b';
   ovTree = ui.renderOverviewExternalWorkers();
-  assert.ok(ui.find(ovTree, 'agy-external-worker-row-sub_legacy'));
+  assert.ok(ui.find(ui.find(ovTree, 'agy-external-overview-unattributed'), 'agy-external-worker-row-sub_legacy'));
   assert.equal(ui.find(ovTree, 'agy-external-worker-row-sub_a1'), null);
 
   // 3. Conv-c shows its own worker and the unattributed group.
@@ -6427,20 +6466,21 @@ test('Scoped panels open unattributed session details and all-conversation histo
     }
   });
 
-  // A scoped response can contain an unattributed session without assigning it to the conversation.
+  // Finished unattributed history stays out of conversation-scoped Overview, while remaining visible & clearable in DockedSubagentPane.
   const ovTree = ui.renderOverviewExternalWorkers();
   assert.ok(ui.find(ovTree, 'agy-external-worker-row-sub_scoped_a'));
-  const overviewGroup = ui.find(ovTree, 'agy-external-overview-unattributed');
-  assert.match(ui.collectText(overviewGroup), /未归属/);
-  assert.ok(ui.find(overviewGroup, 'agy-external-worker-row-sub_legacy_unscoped'));
+  assert.equal(ui.find(ovTree, 'agy-external-overview-unattributed'), null);
 
   let dockedTree = ui.renderDockedSubagentPane({ initialSessionId: 'sub_legacy_unscoped', conversationId: 'conv-a' });
   const scopedSide = ui.find(dockedTree, 'agy-subws-sidebar');
   assert.ok(ui.find(scopedSide, 'agy-subws-side-row-sub_scoped_a'));
-  assert.ok(ui.find(ui.find(scopedSide, 'agy-subws-group-unattributed'), 'agy-subws-side-row-sub_legacy_unscoped'));
+  const unattrGroup = ui.find(scopedSide, 'agy-subws-group-unattributed');
+  assert.ok(ui.find(unattrGroup, 'agy-subws-side-row-sub_legacy_unscoped'));
+  const clearUnattrBtn = ui.find(unattrGroup, 'agy-subws-clear-unattributed');
+  assert.ok(clearUnattrBtn, 'Unattributed group exposes Clear unattributed action');
   assert.equal(ui.collectText(ui.find(dockedTree, 'agy-subws-prompt-0')), 'Legacy prompt');
 
-  // 3. Switching to "全部会话" shows legacy unscoped record cleanly and clears it via unscoped clearExternalWorkers()
+  // 2. Switching to "全部会话" shows legacy unscoped record cleanly alongside conv-a
   ui.find(scopedSide, 'agy-subws-scope-all').props.onClick();
   dockedTree = ui.renderDockedSubagentPane({ initialSessionId: 'sub_legacy_unscoped', conversationId: 'conv-a' });
   const allSide = ui.find(dockedTree, 'agy-subws-sidebar');
@@ -6448,9 +6488,74 @@ test('Scoped panels open unattributed session details and all-conversation histo
   assert.ok(ui.find(allSide, 'agy-subws-side-row-sub_legacy_unscoped'));
   assert.equal(ui.collectText(ui.find(dockedTree, 'agy-subws-prompt-0')), 'Legacy prompt');
 
-  ui.find(allSide, 'agy-subws-clear').props.onClick();
+  // 3. Switching back to scoped view and clicking "清空未归属" clears only finished unattributed entries without touching conv-a workers.
+  ui.find(allSide, 'agy-subws-scope-session').props.onClick();
+  dockedTree = ui.renderDockedSubagentPane({ initialSessionId: 'sub_legacy_unscoped', conversationId: 'conv-a' });
+  const scopedAgain = ui.find(dockedTree, 'agy-subws-sidebar');
+  ui.find(ui.find(scopedAgain, 'agy-subws-group-unattributed'), 'agy-subws-clear-unattributed').props.onClick();
   await new Promise(r => setImmediate(r));
-  assert.deepEqual(clearCalls.at(-1), {}, 'Clearing in All conversations scope sends unscoped clear request');
+  assert.deepEqual(clearCalls.at(-1), { unattributedOnly: true });
+  const afterUnattrClear = ui.renderDockedSubagentPane({ initialSessionId: 'sub_scoped_a', conversationId: 'conv-a' });
+  const sideAfterUnattr = ui.find(afterUnattrClear, 'agy-subws-sidebar');
+  assert.ok(ui.find(sideAfterUnattr, 'agy-subws-side-row-sub_scoped_a'));
+  assert.equal(ui.find(sideAfterUnattr, 'agy-subws-group-unattributed'), null);
+
+  // 4. Clearing remaining completed worker in conv-a sends conversation-scoped clear request.
+  ui.find(sideAfterUnattr, 'agy-subws-clear').props.onClick();
+  await new Promise(r => setImmediate(r));
+  assert.deepEqual(clearCalls.at(-1), { conversationId: 'conv-a' });
+});
+
+test('Search inputs match native pill styling without inner focus outlines', () => {
+  const src = readFileSync(new URL('../lib/native-panels.js', import.meta.url), 'utf8');
+  assert.match(src, /\.pt-search\{[^}]*border-radius:9999px/);
+  assert.match(src, /\.pt-search input,\.pt-search input:focus,\.pt-search input:focus-visible,\.pt-search input:active[^{]*\{[^}]*outline:0 none!important[^}]*box-shadow:none!important/);
+  assert.match(src, /@layer theme\s*\{[^}]*\.pt-search input:focus-visible[^}]*outline:0 none!important/);
+});
+
+test('Settings section heading shows compact reset icon only when modified and resets only that section', () => {
+  const changes = [];
+  const ui = createPanelHarness(null, {
+    enabled: true,
+    language: 'zh-CN',
+    betaThinkingTranslate: false,
+    betaActivityTranslate: false,
+    composerWorkingBeam: false
+  }, {
+    onChange: patch => changes.push(patch)
+  });
+  let tree = ui.renderSettings();
+  ui.find(tree, 'agy-settings-cat-beta').props.onClick();
+  tree = ui.renderSettings();
+  // Clean default section hides the reset icon button
+  assert.equal(ui.find(tree, 'agy-section-reset-beta-translate'), null);
+
+  // Modify a setting in Translation AND an unrelated setting in Beams
+  const uiDirty = createPanelHarness(null, {
+    enabled: true,
+    language: 'zh-CN',
+    betaThinkingTranslate: true,
+    composerWorkingBeam: true
+  }, {
+    defaults: {
+      enabled: true,
+      language: 'zh-CN',
+      betaThinkingTranslate: false,
+      betaActivityTranslate: false,
+      composerWorkingBeam: false
+    },
+    onChange: patch => changes.push(patch)
+  });
+  tree = uiDirty.renderSettings();
+  uiDirty.find(tree, 'agy-settings-cat-beta').props.onClick();
+  tree = uiDirty.renderSettings();
+  const resetBtn = uiDirty.find(tree, 'agy-section-reset-beta-translate');
+  assert.ok(resetBtn, 'modified section must expose compact reset icon button in VP headerRight');
+  assert.equal(uiDirty.collectText(resetBtn).trim(), '', 'reset control must be icon-only without text');
+  resetBtn.props.onClick();
+  assert.equal(changes.length, 1);
+  assert.equal(changes[0].betaThinkingTranslate, false);
+  assert.equal(Object.hasOwn(changes[0], 'composerWorkingBeam'), false, 'must NOT reset settings from other sections');
 });
 
 test('AddAccountModal supports manual OAuth authorization code fallback login, Enter guard, retry errors, and capability gating (#195)', async () => {
@@ -6781,11 +6886,16 @@ test('Issue #208 CLI source badges/filters/search & includeCliUsage toggle and h
   await new Promise(r => setImmediate(r));
   settingsTree = ui.renderSettings();
   assert.ok(ui.find(settingsTree, 'agy-setting-row-betaAiEnhanceModel'));
+  ui.find(settingsTree, 'agy-model-assign-trigger-enhance').props.onClick();
+  settingsTree = ui.renderSettings();
   assert.ok(ui.find(settingsTree, 'agy-model-assign-follow-enhance'));
   const enhModelItem = ui.findAll(settingsTree, n => n.props?.['data-testid'] === 'agy-model-assign-option-enhance' && n.props?.['data-model-ref'] === 'prov_enh::gpt-5.4-mini')[0];
   assert.ok(enhModelItem);
   enhModelItem.props.onClick();
   assert.deepEqual({ ...changes.at(-1) }, { betaAiEnhanceModel: 'prov_enh::gpt-5.4-mini' });
+  settingsTree = ui.renderSettings();
+  assert.ok(ui.find(settingsTree, 'agy-model-assign-picker-enhance'));
+  ui.find(settingsTree, 'agy-ext-picker-rail-auto').props.onClick();
   settingsTree = ui.renderSettings();
   ui.find(settingsTree, 'agy-model-assign-follow-enhance').props.onClick();
   assert.deepEqual({ ...changes.at(-1) }, { betaAiEnhanceModel: '' });
@@ -6793,6 +6903,72 @@ test('Issue #208 CLI source badges/filters/search & includeCliUsage toggle and h
   for (const forbidden of ['\u00b7', '\u2022', '\u2027', '\u30fb']) {
     assert.equal(ui.collectText(settingsTree).includes(forbidden), false);
   }
+});
+
+test('a model setting opened directly through search loads the shared provider catalog', async () => {
+  const effects = [];
+  let catalogLoads = 0;
+  const provider = { id: 'relay', name: 'Relay', protocol: 'openai', models: ['example-model'] };
+  const ui = createPanelHarness(null, { language: 'en', betaThinkingEngine: 'ai' }, {
+    useEffect: (fn, deps) => {
+      if (deps?.[0] === true && String(fn).includes('providerLoad')) effects.push(fn);
+    },
+    betaProvidersList: async () => {
+      catalogLoads++;
+      return { ok: true, providers: [provider] };
+    }
+  });
+  const general = ui.renderSettings();
+  assert.equal(catalogLoads, 0);
+  ui.find(general, 'agy-settings-search').props.onChange({ target: { value: 'Translation model' } });
+  ui.renderSettings();
+  effects.splice(0).forEach(effect => effect());
+  await new Promise(resolve => setImmediate(resolve));
+  const results = ui.renderSettings();
+  assert.equal(catalogLoads, 1);
+  assert.equal(ui.find(results, 'agy-ai-providers-section'), null);
+  ui.find(results, 'agy-model-assign-trigger-translate').props.onClick();
+  const picker = ui.find(ui.renderSettings(), 'agy-model-assign-picker-translate');
+  assert.equal(ui.find(picker, 'agy-model-assign-option-translate').props['data-model-ref'], 'relay::example-model');
+});
+
+test('Safety request and error events display estimates and stay scoped to their local device', () => {
+  const ui = createPanelHarness(null, { language: 'en', overviewRange: 'all', includeSafetyMonitor: true });
+  const localDevice = { deviceId: 'local', deviceName: 'Desktop', isLocal: true };
+  const remoteDevice = { deviceId: 'peer', deviceName: 'Peer' };
+  const safety = {
+    id: 'safety-1', timestampMs: Date.now() - 1000, model: 'sir_flash_lite', source: 'safety',
+    estimated: true, inputTokens: 101, outputTokens: 0, cacheReadTokens: 0, costUsd: 0,
+    safetyStage: 'stage2', safetyReason: 'unsupported_tool', safetyTool: 'example_tool', trajectoryLength: 402,
+    status: 'error', error: 'RESOURCE_EXHAUSTED (429)', ...localDevice
+  };
+  const app = { id: 'peer-1', timestampMs: safety.timestampMs, model: 'peer-model', inputTokens: 20, status: 'success', ...remoteDevice };
+  const dashboard = { requests: [safety, app], errors: [safety], localDevice, devices: [localDevice, remoteDevice] };
+  const requestTree = ui.renderEventTable(dashboard);
+  assert.equal(ui.collectText(ui.find(requestTree, 'agy-request-source-badge')), 'Safety');
+  assert.equal(ui.collectText(ui.find(requestTree, 'agy-estimated-tokens')), 'est.');
+  assert.match(ui.collectText(ui.find(requestTree, 'agy-safety-event-details')), /Stage 2.*unsupported_tool.*example_tool.*402/);
+  ui.find(requestTree, 'agy-source-filter-safety').props.onClick();
+  assert.doesNotMatch(ui.collectText(ui.find(ui.renderEventTable(dashboard), 'agy-requests-table')), /peer-model/);
+  const errors = ui.renderEventTable(dashboard, true);
+  assert.equal(ui.collectText(ui.find(errors, 'agy-request-source-badge')), 'Safety');
+  assert.ok(ui.find(errors, 'agy-source-filter-safety'));
+  assert.match(ui.collectText(ui.find(errors, 'agy-errors-table')), /RESOURCE_EXHAUSTED \(429\)/);
+
+  let overview = ui.renderOverview(dashboard);
+  assert.equal(ui.find(overview, 'agy-safety-monitor'), null);
+  assert.ok(ui.find(overview, 'agy-estimated-tokens'));
+  assert.ok(ui.find(overview, 'agy-overview-source-filter-safety'));
+  ui.find(overview, 'agy-overview-device-filter-peer').props.onClick();
+  overview = ui.renderOverview(dashboard);
+  assert.equal(ui.find(overview, 'agy-estimated-tokens'), null);
+  ui.find(ui.renderEventTable(dashboard), 'agy-device-filter-peer').props.onClick();
+  assert.equal(ui.find(ui.renderEventTable(dashboard), 'agy-estimated-tokens'), null);
+
+  const empty = { requests: [], errors: [] };
+  assert.ok(ui.find(ui.renderEventTable(empty), 'agy-source-filter-safety'));
+  ui.setOptions({ includeSafetyMonitor: false });
+  assert.equal(ui.find(ui.renderEventTable(empty), 'agy-source-filter-safety'), null);
 });
 
 test('Issue #218 / PR #219: autoCollapseMcpTools renders subordinate autoCollapseMcpMode selector when enabled', () => {
@@ -8367,4 +8543,199 @@ test('Settings overviewQuota drawer toggles overviewCodebuddyQuota + monthly lim
   ovTree = ui.renderOverviewQuota();
   const kText = ui.collectText(ui.find(ovTree, 'agy-overview-quota-codebuddy'));
   assert.ok(kText.includes('12.5k'), `expected 12.5k in: ${kText}`);
+});
+
+test('the sidebar remeasures native alignment after resize, font readiness, and anchor replacement', async () => {
+  let mount;
+  let resize;
+  let mutation;
+  let resizeDisconnected = false;
+  let mutationDisconnected = false;
+  const observed = new Set();
+  const { promise: ready, resolve: fontsReady } = Promise.withResolvers();
+  const box = { left: 18, right: 36, width: 18, height: 18 };
+  const icon = { getBoundingClientRect: () => box, contains: () => false };
+  const makeAnchor = height => ({
+    isConnected: true, matches: () => true, querySelector: () => icon,
+    getBoundingClientRect: () => ({ width: 180, height })
+  });
+  const source = makeAnchor(32);
+  let anchor = source;
+  const container = { querySelector: () => anchor };
+  const ui = createPanelHarness(null, {}, {
+    useEffect: fn => { mount = fn; },
+    document: {
+      createElement: () => ({ dataset: {}, remove() {} }), head: { append() {} }, fonts: { ready },
+      createTreeWalker() { let node = { nodeValue: 'Automations' }; return { nextNode() { const current = node; node = null; return current; } }; },
+      createRange: () => ({ selectNodeContents() {}, getBoundingClientRect: () => ({ width: 85, left: box.right + 7 }) })
+    },
+    browserGlobals: {
+      NodeFilter: { SHOW_TEXT: 4 }, getComputedStyle: () => ({ fontSize: '13px', lineHeight: '20px' }),
+      requestAnimationFrame: () => 1, cancelAnimationFrame() {},
+      ResizeObserver: class {
+        constructor(callback) { resize = callback; }
+        observe(target) { observed.add(target); }
+        unobserve(target) { observed.delete(target); }
+        disconnect() { resizeDisconnected = true; }
+      },
+      MutationObserver: class {
+        constructor(callback) { mutation = callback; }
+        observe() {}
+        disconnect() { mutationDisconnected = true; }
+      }
+    }
+  });
+  const render = () => ui.renderSidebar({ source, container });
+  render().props.ref.current = { isConnected: true, getBoundingClientRect: () => ({ width: 180, left: 10 }) };
+  const dispose = mount();
+  assert.deepEqual([...observed], [container, source]);
+  assert.deepEqual({ ...render().props.style }, { paddingLeft: 8, gap: 7, height: 32, fontSize: '13px', lineHeight: '20px' });
+  Object.assign(box, { left: 22, right: 42, width: 20, height: 20 });
+  resize();
+  assert.equal(render().props.style.paddingLeft, 12);
+  assert.equal(render().children[0].props.style.width, 20);
+  box.left += 1;
+  fontsReady();
+  await ready;
+  assert.equal(render().props.style.paddingLeft, 13);
+  source.isConnected = false;
+  anchor = makeAnchor(38);
+  mutation();
+  assert.deepEqual([...observed], [container, anchor]);
+  assert.equal(render().props.style.height, 38);
+  dispose();
+  assert.equal(resizeDisconnected && mutationDisconnected, true);
+});
+
+test('pricing and error tables apply fixed height styles to all of their data rows', () => {
+  const styles = [];
+  const ui = createPanelHarness(null, { language: 'en' }, {
+    document: { createElement: () => ({ dataset: {}, remove() {} }), head: { append: item => styles.push(item.textContent) } },
+    capabilities: { models: [
+      { modelId: 'gemini-4-neon-high' }, { modelId: 'gemini-4-neon-low' }, { modelId: 'gemini-4-argon' }, { modelId: 'Orchestrator (Neon)' }
+    ] }
+  });
+  const priceTree = ui.renderPricing({ pricing: { rates: [
+    { model: 'gemini-4-argon', input: 1, output: 2 },
+    { model: 'gemini-3.6-flash', input: 0.5, output: 1 }
+  ] } });
+  const prices = ui.find(priceTree, 'agy-price-table');
+  assert.match(prices.props.className, /\bpt-pricing\b/);
+  const renderedModels = ui.findAll(prices, row => row.type === 'tr' && row.props['data-model']).map(row => row.props['data-model']);
+  assert.equal(renderedModels.length, 3);
+  assert.equal(renderedModels.includes('gemini-3.6-flash'), false, 'retired models absent from live catalog must be filtered out of Pricing table');
+  assert.equal(ui.findAll(prices, item => item.props?.className === 'pt-effort').length, 2);
+  assert.ok(ui.findAll(prices, cell => cell.props?.colSpan === 5).length);
+  const errors = ['context canceled', 'request failed: Post https://example.com/v1/chat/completions after multiple attempts'];
+  const errorTree = ui.renderEventTable({ requests: [], errors: errors.map((error, index) => ({ id: index + 1, timestampMs: Date.now(), model: 'Model', error })) }, true);
+  const table = ui.find(errorTree, 'agy-errors-table');
+  assert.match(table.props.className, /\bpt-errors\b/);
+  assert.equal(ui.findAll(table, item => item.props?.['data-testid'] === 'agy-copy-error').length, 2);
+  assert.deepEqual(ui.findAll(table, item => errors.includes(item.props?.title)).map(item => item.props.title).sort(), errors);
+  const css = styles.join('\n');
+  assert.match(css, /\.pt-pricing tbody tr,\.pt-pricing tbody td\{height:60px;box-sizing:border-box\}/);
+  assert.match(css, /\.pt-errors tbody tr,\.pt-errors tbody td\{height:58px;box-sizing:border-box\}/);
+  assert.match(css, /\.pt-error-text\{[^}]*-webkit-line-clamp:2/);
+  assert.match(css, /\.pt-table-wrap\{overflow:auto;max-width:100%\}/);
+  assert.match(css, /\.pt-price-mode\{[^}]*border-radius:9999px/);
+  assert.match(css, /@layer theme\s*\{[^}]*\.pt-search input:focus-visible/);
+});
+
+
+test('JWT metadata can match a saved credential but cannot overwrite a different slot', t => {
+  const dir = mkdtempSync(join(tmpdir(), 'agy-jwt-slots-'));
+  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  const active = 'gemini:antigravity';
+  const vault = createFakeVault({ [active]: 'token-A' });
+  const store = createAccountsStore(dir, { vault, appStoragePath: null });
+  const alpha = store.syncActive({ email: 'alpha@example.com' }).activeId;
+  vault.slots.set(active, 'token-B');
+  const beta = store.syncActive({ email: 'beta@example.com' }).activeId;
+  const inspect = vault.inspectActive.bind(vault);
+  let jwtEmail = 'beta@example.com';
+  vault.inspectActive = () => ({ ...inspect(), email: jwtEmail, emailSource: 'unverified-jwt' });
+  const same = store.syncActive({ email: 'beta@example.com' });
+  assert.equal(same.credentialMismatch, undefined);
+  assert.equal(same.accounts.find(a => a.id === beta).hasCredential, true);
+  jwtEmail = 'alpha@example.com';
+  const spoofed = store.syncActive({ email: 'alpha@example.com' });
+  assert.equal(spoofed.credentialMismatch, undefined);
+  assert.equal(spoofed.canRecordQuota, false);
+  assert.equal(vault.slots.get(`agy-powertools:account:${alpha}`), 'token-A');
+  assert.equal(vault.slots.get(`agy-powertools:account:${beta}`), 'token-B');
+});
+
+test('previous account recovery pins the verified backup and observes the pending switch lock', t => {
+  const dir = mkdtempSync(join(tmpdir(), 'agy-previous-account-'));
+  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  const active = 'gemini:antigravity';
+  const vault = createFakeVault({ [active]: 'token-A' }, v => createHash('sha256').update(v).digest('hex').slice(0, 12));
+  let clock = Date.now();
+  let relaunches = 0;
+  const store = createAccountsStore(dir, { vault, now: () => clock, appStoragePath: null, relaunch: () => { relaunches++; } });
+  const alpha = store.syncActive({ email: 'alpha@example.com' }).activeId;
+  vault.slots.set(active, 'token-B');
+  const beta = store.syncActive({ email: 'beta@example.com' }).activeId;
+  assert.equal(store.previousWorkingAccount(), null);
+  store.switchAccount(alpha);
+  assert.equal(store.previousWorkingAccount().id, beta);
+  assert.throws(() => store.restorePreviousAccount(beta));
+  assert.equal(relaunches, 1);
+  clock += 5 * 60 * 1000 + 1;
+  assert.equal(store.restorePreviousAccount(alpha).ok, false);
+  vault.slots.set(`agy-powertools:account:${beta}`, 'token-A');
+  assert.equal(store.previousWorkingAccount(), null);
+  vault.slots.set(`agy-powertools:account:${beta}`, 'token-B');
+  assert.equal(store.restorePreviousAccount(beta).ok, true);
+  assert.equal(relaunches, 2);
+  assert.equal(vault.slots.get(active), 'token-B');
+});
+
+test('previous account recovery requires confirmation and has a label in every language', async () => {
+  const account = { id: 'prior', email: 'prior@example.com' };
+  const switches = [];
+  let locked = true;
+  const ui = createPanelHarness(null, { language: 'en' }, {
+    switchingInProgress: () => locked,
+    switchAccountImpl: (id, options) => { switches.push({ id, restorePrevious: options.restorePrevious }); }
+  });
+  const button = tree => ui.find(tree, 'agy-restore-previous-account');
+  let tree = ui.renderRecovery(account);
+  assert.equal(button(tree).props.disabled, true);
+  assert.equal(ui.collectText(button(tree)), 'Restore previous account');
+  locked = false;
+  tree = ui.renderRecovery(account);
+  assert.equal(ui.find(tree, 'agy-account-switch-dialog'), null);
+  button(tree).props.onClick();
+  tree = ui.renderRecovery(account);
+  assert.ok(ui.find(tree, 'agy-account-switch-dialog'));
+  assert.deepEqual(switches, []);
+  ui.find(tree, 'agy-switch-cancel').props.onClick();
+  assert.equal(ui.find(ui.renderRecovery(account), 'agy-account-switch-dialog'), null);
+  button(ui.renderRecovery(account)).props.onClick();
+  await ui.find(ui.renderRecovery(account), 'agy-switch-confirm').props.onClick();
+  assert.deepEqual(switches, [{ id: account.id, restorePrevious: true }]);
+  const zh = ui.collectText(button(createPanelHarness(null).renderRecovery(account)));
+  const tw = ui.collectText(button(createPanelHarness(null, { language: 'zh-TW' }).renderRecovery(account)));
+  assert.equal(zh, '恢复上一正常账号');
+  assert.equal(tw, toZhTw(zh));
+  for (const language of SUPPORTED_LANGUAGES.filter(lang => !['en', 'zh-CN', 'zh-TW'].includes(lang))) {
+    assert.ok(getLocalePack(language).uiEntries['Restore previous account'], language);
+  }
+});
+
+test('Linux account switch preserves the active credential when dictation cleanup fails', t => {
+  const home = mkdtempSync(join(tmpdir(), 'agy-linux-dictation-'));
+  t.after(() => rmSync(home, { recursive: true, force: true }));
+  mkdirSync(join(home, '.gemini', 'jetski-standalone-oauth-token'), { recursive: true });
+  const active = 'gemini:antigravity';
+  const vault = createFakeVault({ [active]: 'token-A' });
+  vault.backend = 'linux-secret-service';
+  const store = createAccountsStore(join(home, 'data'), { home, platform: 'linux', wsl: false, vault, appStoragePath: null });
+  const alpha = store.syncActive({ email: 'alpha@example.com' }).activeId;
+  vault.slots.set(active, 'token-B');
+  const beta = store.syncActive({ email: 'beta@example.com' }).activeId;
+  assert.throws(() => store.switchAccount(alpha), /invalid-dictation-token-file/);
+  assert.equal(vault.slots.get(active), 'token-B');
+  assert.equal(store.list().activeId, beta);
 });

@@ -1,18 +1,21 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, symlinkSync, truncateSync, utimesSync, writeFileSync } from 'node:fs';
+import { renameSync, appendFileSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, symlinkSync, truncateSync, utimesSync, writeFileSync } from 'node:fs';
+import { open } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { runInNewContext } from 'node:vm';
 import { pricedSession, startNativeIntegration } from '../lib/native-host.mjs';
 
+import { DEFAULT_SETTINGS } from '../lib/settings.mjs';
+
 const origin = 'https://127.0.0.1:54999';
 const fileMethods = ['open', 'openWithList', 'openWith', 'reveal', 'copy', 'path', 'attach'];
 const pasteBinding = '__agyPowertoolsPasteHost';
 const pasteMethod = 'file.savePastedText';
 
-async function startHost(t, { evaluateProbe, platform = process.platform, env = {}, settings = {}, translator, options = {} }) {
+async function startHost(t, { evaluateProbe, evaluate, platform = process.platform, env = {}, settings = {}, translator, options = {} }) {
   const dataDir = mkdtempSync(join(tmpdir(), 'agy-host-security-'));
   const portFile = join(dataDir, 'DevToolsActivePort');
   const localFile = join(dataDir, 'Downloads sample.png');
@@ -61,6 +64,7 @@ async function startHost(t, { evaluateProbe, platform = process.platform, env = 
             __agyPowertoolsReceive: (id, value) => replies.set(id, JSON.parse(JSON.stringify(value)))
           });
         }
+        if (method === 'Runtime.evaluate' && evaluate) return { result: { value: evaluate(params) } };
         return { result: { value: false } };
       }
     })
@@ -596,6 +600,13 @@ test('Issue #282: session.exportMarkdown RPC validates conversationId, exports l
   assert.ok(fullRes.markdown.includes('`read_file`'));
   assert.ok(fullRes.markdown.includes('<details><summary>Thinking</summary>\n\nInspect package scripts first.\n\n</details>'));
 
+  const pathFor = conversationId => rpc('session.conversationPath', undefined, { conversationId });
+  assert.equal((await pathFor(cid)).path, join(logs, 'transcript.jsonl'));
+  renameSync(join(logs, 'transcript.jsonl'), join(logs, 'transcript_full.jsonl'));
+  assert.equal((await pathFor(cid)).path, join(logs, 'transcript_full.jsonl'));
+  assert.equal((await pathFor('missing-transcript')).path, join(appDataDir, 'brain', 'missing-transcript', '.system_generated', 'logs'));
+  assert.equal((await pathFor('../escape')).errorCode, 'INVALID_CONVERSATION_ID');
+
   // Never writes any exported file into brain/scratch on disk
   assert.deepEqual(readdirSync(brainDir), ['.system_generated']);
 
@@ -618,6 +629,10 @@ test('Issue #282: session.exportMarkdown RPC validates conversationId, exports l
     options: {
       remoteTelemetry: {
         resolveConnection: host => ({ host, configFile: '' }),
+        async conversationPath(host, { conversationId }) {
+          assert.equal(host.host, 'prod-box');
+          return { ok: true, path: `/home/test/brain/${conversationId}/transcript_full.jsonl` };
+        },
         async exportMarkdown(host, params) {
           remoteCalls.push({ host, params });
           return { ok: true, filename: 'remote-20260503-0907.md', markdown: '# Remote\n\n## User\n\nHi\n', turnCount: 1 };
@@ -634,6 +649,8 @@ test('Issue #282: session.exportMarkdown RPC validates conversationId, exports l
   });
   assert.equal(remoteRes.ok, true);
   assert.equal(remoteRes.filename, 'remote-20260503-0907.md');
+  const remotePath = await sshHostState.rpc('session.conversationPath', undefined, { conversationId: 'remote-conv-1' });
+  assert.equal(remotePath.path, '/home/test/brain/remote-conv-1/transcript_full.jsonl');
   assert.equal(remoteCalls.length, 1);
   assert.equal(remoteCalls[0].host.host, 'prod-box');
   assert.deepEqual(remoteCalls[0].params, {
@@ -642,4 +659,140 @@ test('Issue #282: session.exportMarkdown RPC validates conversationId, exports l
     includeThinking: false,
     title: 'Remote Chat'
   });
+});
+
+test('dashboard includes safety telemetry only when enabled on the local device and versions new log data', async t => {
+  const app = mkdtempSync(join(tmpdir(), 'agy-safety-host-'));
+  t.after(() => rmSync(app, { recursive: true, force: true }));
+  const logs = join(app, 'logs');
+  mkdirSync(logs);
+  const log = join(logs, 'language_server.log');
+  const date = new Date(Date.now() - 1000);
+  const two = value => String(value).padStart(2, '0');
+  const stamp = `${two(date.getMonth() + 1)}${two(date.getDate())} ${two(date.getHours())}:${two(date.getMinutes())}:${two(date.getSeconds())}.000000`;
+  const line = message => `I${stamp} llm_monitor.go:89] ${message}\n`;
+  const call2 = 'LLM Monitor sir_flash_lite: Calling LLM (model: MODEL_TIER_FLASH_LITE)';
+  writeFileSync(log, [
+    'Monitor agy_tool_safety FINISHED: triggered=true, reason="unsupported_tool: example_tool", duration=1ms',
+    'LLM Monitor sir_flash_lite: Trajectory formatted, length: 402',
+    call2,
+    'LLM Monitor sir_flash_lite: failed: RESOURCE_EXHAUSTED',
+    'LLM Monitor severe_internal_risks_agy: parent sir_flash_lite failed, running it anyway',
+    'LLM Monitor severe_internal_risks_agy: Trajectory formatted, length: 800',
+    'LLM Monitor severe_internal_risks_agy: Calling LLM (model: risk_model)'
+  ].map(line).join(''));
+  const probe = await open(log);
+  const prototype = Object.getPrototypeOf(probe);
+  await probe.close();
+  const realRead = prototype.read;
+  const reads = t.mock.method(prototype, 'read', function (...args) {
+    return realRead.apply(this, args);
+  });
+  assert.equal(DEFAULT_SETTINGS.includeSafetyMonitor, false);
+  const settings = { includeCliUsage: false, includeSafetyMonitor: DEFAULT_SETTINGS.includeSafetyMonitor };
+  const env = { ANTIGRAVITY_USER_DATA_DIR: app, HOME: app, USERPROFILE: app };
+  const { rpc } = await startHost(t, { env, settings, evaluateProbe: () => ({ result: { value: { isHub: true } } }) });
+  const dashboard = params => rpc('dashboard', undefined, params);
+  const off = await dashboard();
+  assert.ok(Array.isArray(off.requests), off.error);
+  assert.equal(off.requests.some(r => r.source === 'safety'), false);
+  assert.equal(reads.mock.callCount(), 0);
+
+  settings.includeSafetyMonitor = true;
+  const remoteDevice = await dashboard({ deviceFilter: 'remote-device' });
+  assert.equal(remoteDevice.requests.some(r => r.source === 'safety'), false);
+  assert.equal(reads.mock.callCount(), 0);
+  const enabled = await dashboard();
+  const safety = enabled.requests.filter(r => r.source === 'safety');
+  assert.equal(safety.length, 2);
+  const stage2 = safety.find(r => r.model === 'sir_flash_lite');
+  const stage3 = safety.find(r => r.model === 'severe_internal_risks_agy');
+  assert.equal(stage2.safetyStage, 'stage2');
+  assert.equal(stage2.trajectoryLength, 402);
+  assert.equal(stage2.inputTokens, 101);
+  assert.equal(stage2.safetyReason, 'unsupported_tool');
+  assert.equal(stage2.safetyTool, 'example_tool');
+  for (const event of safety) {
+    assert.equal(event.estimated, true);
+    for (const field of ['outputTokens', 'cacheReadTokens', 'cacheWriteTokens', 'cost', 'costUsd']) assert.equal(event[field], 0);
+  }
+  assert.equal(stage3.inputTokens, 200);
+  assert.equal(stage3.parentFailed, true);
+  assert.equal(stage2.status, 'error');
+  assert.equal(stage2.httpStatus, 429);
+  assert.equal(stage2.error, 'RESOURCE_EXHAUSTED (429)');
+  assert.deepEqual(enabled.errors.find(r => r.id === stage2.id), stage2);
+  assert.equal(enabled.totalRequests, off.totalRequests + 2);
+  assert.equal(enabled.totalErrors, off.totalErrors + 1);
+  assert.notEqual(enabled.dataVersion, off.dataVersion);
+  assert.ok(reads.mock.callCount() > 0);
+  reads.mock.resetCalls();
+  assert.equal((await dashboard()).dataVersion, enabled.dataVersion);
+  assert.equal(reads.mock.callCount(), 0);
+
+  appendFileSync(log, line(call2));
+  const appended = await dashboard();
+  assert.notEqual(appended.dataVersion, enabled.dataVersion);
+  assert.equal(appended.requests.filter(r => r.source === 'safety').length, 3);
+  settings.includeSafetyMonitor = false;
+  appendFileSync(log, line(call2));
+  reads.mock.resetCalls();
+  const disabled = await dashboard();
+  assert.notEqual(disabled.dataVersion, appended.dataVersion);
+  assert.equal(disabled.requests.some(r => r.source === 'safety'), false);
+  assert.equal(reads.mock.callCount(), 0);
+
+  settings.includeSafetyMonitor = true;
+  const ssh = await startHost(t, {
+    env, settings,
+    evaluateProbe: () => ({ result: { value: { isHub: true, sshKind: 'ssh', sshHost: 'prod-box' } } }),
+    options: { remoteTelemetry: {
+      resolveConnection: host => ({ host, configFile: '' }),
+      async dashboard() { return { requests: [], errors: [], days: [] }; },
+      async close() {}
+    } }
+  });
+  const sshDashboard = await ssh.rpc('dashboard');
+  assert.equal(sshDashboard.isRemoteSsh, true, sshDashboard.error);
+  assert.deepEqual(sshDashboard.requests, []);
+  assert.equal(reads.mock.callCount(), 0);
+});
+
+
+test('previous account RPC permits only explicit recovery from a signed-out auth route', async t => {
+  const account = { id: 'previous', email: 'previous@example.com' };
+  const restored = [];
+  const pending = Promise.withResolvers();
+  const started = Promise.withResolvers();
+  t.after(() => pending.resolve({ ok: true }));
+  const location = { origin, pathname: '/c/loading' };
+  let email = '';
+  const { rpc } = await startHost(t, {
+    evaluateProbe: () => ({ result: { value: { isHub: true } } }),
+    evaluate: ({ expression }) => runInNewContext(expression, {
+      location, __agyNativeAdapter: { capabilities: () => ({ email }) }
+    }),
+    settings: { multiAccount: true },
+    options: { accountsStore: {
+      previousWorkingAccount: () => account,
+      restorePreviousAccount(id) { restored.push(id); started.resolve(); return pending.promise; }
+    } }
+  });
+  assert.deepEqual(await rpc('accounts.previousWorking'), { account: null });
+  assert.equal((await rpc('accounts.restorePrevious', undefined, { accountId: account.id })).ok, false);
+  location.pathname = '/onboarding';
+  email = 'active@example.com';
+  assert.deepEqual(await rpc('accounts.previousWorking'), { account: null });
+  email = '';
+  assert.deepEqual(await rpc('accounts.previousWorking'), { account });
+  assert.deepEqual(restored, []);
+  const first = rpc('accounts.restorePrevious', undefined, { accountId: account.id });
+  await Promise.race([started.promise, first.then(result => assert.fail(JSON.stringify(result)))]);
+  try {
+    assert.match((await rpc('accounts.restorePrevious', undefined, { accountId: account.id })).error, /正在切换账号/);
+  } finally {
+    pending.resolve({ ok: true });
+  }
+  assert.equal((await first).ok, true);
+  assert.deepEqual(restored, [account.id]);
 });

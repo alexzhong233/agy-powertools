@@ -229,6 +229,40 @@ Mọi thiết lập áp dụng trực tiếp trong **Powertools -> Cài đặt**
 <a id="lich-su-phien-ban"></a>
 ## Lịch sử phiên bản
 
+### v2.20.0-beta.14
+
+**Mặc định và thay đổi quan trọng**
+- `settings` **Báo cáo theo giai đoạn** (cùng quy tắc tìm kiếm song song và giới hạn ngữ cảnh) hiện mặc định tắt khi cài mới hoặc đặt lại, giữ nguyên thiết lập đã lưu của người dùng cũ. Gỡ bỏ tệp `rules/AGENTS.md` tích hợp cũ và công tắc tương ứng.
+
+**Tương thích và sửa lỗi**
+- `i18n` Bổ sung bản dịch 13 ngôn ngữ cho cài đặt và gợi ý mới của Antigravity v2.37 và v2.38 (#349, PR #350, #365), sửa lỗi bỏ sót placeholder `<input>` / `<textarea>` (#384) và khắc phục độ trễ trang Cài đặt.
+- `composer` Đồng nhất xử lý tệp >20 MB và bổ sung quyền OAuth đọc chính tả (PR #343), khôi phục hàng trạng thái nội tuyến, căn chỉnh biểu tượng thanh bên (PR #376), cải thiện dự đoán ý định hội thoại dài và mức suy luận GPT / Gemini 4 `xhigh` (#374, #358, PR #357, #359).
+- `lifecycle` Hỗ trợ symlink `.gemini` và `antigravity` cùng sao lưu/hoàn tác an toàn `EXDEV` (#336, PR #353); bổ sung hướng dẫn gỡ biểu tượng khởi chạy macOS (#378).
+- `accounts` Nhận diện email JWT dự phòng và khôi phục thủ công 13 ngôn ngữ trên màn hình đăng nhập (#367, PR #368); sửa TPS và ngữ cảnh qua SSH (#373).
+- `ui` Nút đặt lại từng mục, lọc bảng giá động theo mô hình thực tế và ẩn nút khuyến mãi hết hạn, bỏ khung xanh kép ở ô tìm kiếm, ẩn tác nhân phụ chưa gán đã xong, thêm sao chép đường dẫn hội thoại (#361) và xuất Markdown (#282, PR #363).
+
+**Tính năng Beta**
+- `subagents` Thêm backend cục bộ **Claude Code CLI** cho tác nhân phụ ngoài (PR #372).
+- `git` Thanh Git tùy chọn kiểu gốc phía trên ô nhập (PR #380, mặc định tắt) hỗ trợ mở thư mục, tìm nhánh cục bộ, hiển thị đường dẫn worktree đang dùng và chuyển nhánh an toàn `git switch`.
+- `usage` Nguồn sử dụng ngoài với T3 Code Antigravity ACP (PR #335, mặc định tắt), bản ghi hạn mức ngoại tuyến cục bộ, ghi chú tài khoản và biểu đồ tiêu hao (#375).
+- `plugins` Danh mục **Plugin cho Powertools** với `agy-supplier-models` (@holoiallo) và `agy-colab-panel` (@cyscjl).
+
+### v2.20.0-beta.13
+
+**Tương thích và sửa lỗi**
+- `sidebar` Nhận diện `group/plugin-row` bên trong phần tử bao của Antigravity v2.38.0 để mục Powertools và nhóm Đang chạy luôn xếp dọc (#338, #341, #360, PR #340 và #355).
+- `sidecar` Thêm nút khôi phục trong giao diện Sidecar để gỡ tình trạng khóa khi khởi động lại Powertools đang tạm dừng (#351). Dừng các tiến trình Sidecar tự khởi động lại giữa lúc cài đặt và cố định ảnh chụp gói gốc dùng khi khởi động.
+- `accounts` Chuyển `Marshal.Copy` vào lớp trợ giúp C# `AgyWinCred` khi thêm tài khoản trong Electron Node trên Windows (#369).
+- `composer` Sửa phần dự đoán ý định bị chồng lấp và nhường phím `Tab` (#366), chặn sửa tại chỗ khi đang xử lý và khôi phục ô nhập (#326), sửa quầng sáng SVG bị co ngang (PR #330) và khôi phục điểm nhấn phía trong mép trên của bong bóng tin nhắn người dùng có màu (PR #328).
+- `ui` Đọc toàn bộ `transcript_full.jsonl` khi lệnh gọi công cụ bị cắt (#325), hỗ trợ siêu dữ liệu của trình cập nhật GitLens (PR #339), căn chỉnh cột thời gian `164px` trong Sự kiện yêu cầu (PR #347) và ổn định `useScopedData` cùng `capabilities().models` để ngăn kết xuất vô hạn.
+
+**Tính năng beta và hiệu năng**
+- `sync` Tăng cường bảo vệ cho giai đoạn 1 của đồng bộ cài đặt không chứa bí mật qua WebDAV, hỗ trợ `http://` và `https://`, kho khóa Windows DPAPI bất đồng bộ và các tùy chọn trong Cài đặt gốc (tách từ PR #331).
+- `models` Hợp nhất bộ chọn nhiều cột `UnifiedModelPicker` theo phương án B, với một mô hình mặc định toàn cục và bộ chọn ngay trong từng tính năng.
+- `usage` Tùy chọn `includeSafetyMonitor` mặc định tắt, cho phép đưa các kiểm tra `sir_flash_lite` và `severe_internal_risks_agy` vào Mức sử dụng và Sự kiện yêu cầu (#332).
+- `ui` Thêm lời nhắc tùy chỉnh để đặt tiêu đề thanh bên và xử lý xung đột khi đổi tên thủ công (PR #329). Bản địa hóa lời chào và gợi ý trên trang chủ sang 13 ngôn ngữ, giữ nguyên tên người dùng `zh-TW` (PR #333).
+- `perf` Tăng tốc bảng điều khiển, lọc chéo ở Tổng quan và tìm kiếm Sự kiện yêu cầu, loại bỏ thay đổi i18n trùng lặp theo lô, gom thao tác đọc và ghi thanh bên, và lưu đệm ảnh chụp tệp phiên.
+
 ### v2.20.0-beta.12
 
 **Cải thiện trải nghiệm và sửa lỗi**

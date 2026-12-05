@@ -388,6 +388,7 @@ test('Direct-API worker gates disabled setting, executes parallel read-only tool
       externalPermission: 'read-only',
       externalWorkerEffort: '',
       externalCodexEffort: '',
+      externalClaudeEffort: '',
       externalCodexServiceTier: ''
     });
 
@@ -2660,6 +2661,29 @@ test('per-session attribution resolves parentConversationId via explicit, transc
     assert.equal(service.getWorkerStatus({ conversationId: 'conv-session-c' }).recent.length, 2);
     assert.equal(existsSync(join(dataDir, 'external-workers', 'sessions', `${runA.sessionId}.json`)), false);
     assert.equal(existsSync(join(dataDir, 'external-workers', 'sessions', `${runC.sessionId}.json`)), true);
+
+    // clearRecentWorkers({ unattributedOnly: true }) removes ONLY finished unattributed entries, preserving conv-session-c
+    const liveWithUnattr = JSON.parse(readFileSync(livePath, 'utf8'));
+    liveWithUnattr.recent = Array.isArray(liveWithUnattr.recent) ? liveWithUnattr.recent : [];
+    liveWithUnattr.recent.push({
+      sessionId: 'ext_legacy_clear_only',
+      role: 'Legacy Clear Target',
+      backend: 'api',
+      model: 'gpt-test',
+      status: 'completed',
+      updatedAt: Date.now() - 4000
+    });
+    writeFileSync(livePath, JSON.stringify(liveWithUnattr, null, 2), 'utf8');
+    const unattrSessionFile = join(dataDir, 'external-workers', 'sessions', 'ext_legacy_clear_only.json');
+    writeFileSync(unattrSessionFile, JSON.stringify({ sessionId: 'ext_legacy_clear_only', status: 'completed' }), 'utf8');
+
+    const clearedUnattr = service.clearRecentWorkers({ unattributedOnly: true });
+    assert.equal(clearedUnattr.ok, true);
+    assert.equal(clearedUnattr.unattributedOnly, true);
+    assert.equal(clearedUnattr.clearedCount, 1);
+    assert.equal(existsSync(unattrSessionFile), false);
+    assert.equal(service.getWorkerStatus({ conversationId: 'conv-session-c', includeUnscoped: true }).recent.length, 2);
+    assert.equal(existsSync(join(dataDir, 'external-workers', 'sessions', `${runC.sessionId}.json`)), true);
   } finally {
     tmp.clean();
   }
@@ -3155,7 +3179,8 @@ function makeDirectWorkerFixture(t, {
   model = 'gpt-6.2-sol',
   permission = 'read-only',
   completeAgentTurnFn,
-  fetcher
+  fetcher,
+  appDataDir
 } = {}) {
   const tmp = makeTempDir('agy-direct-fix-');
   t.after(() => tmp.clean());
@@ -3186,11 +3211,84 @@ function makeDirectWorkerFixture(t, {
     },
     resolveModelAsync: async ref => providerStore.resolveModel(ref)
   };
-  const service = createExternalAgentService({ dataDir, providerStore, completeAgentTurnFn, fetcher });
+  const service = createExternalAgentService({ dataDir, providerStore, completeAgentTurnFn, fetcher, appDataDir });
   const sessionPath = sid => join(dataDir, 'external-workers', 'sessions', `${sid}.json`);
   const readSession = sid => JSON.parse(readFileSync(sessionPath(sid), 'utf8'));
   return { dataDir, cwd, providerStore, service, sessionPath, readSession };
 }
+
+test('Issue #325 attributes MCP workers using bounded full transcript recovery and retains ambiguous live workers', async t => {
+  const tmp = makeTempDir('agy-full-transcript-');
+  t.after(() => tmp.clean());
+  let started, finish;
+  let startedSignal;
+  const { cwd, dataDir, service, readSession } = makeDirectWorkerFixture(t, {
+    appDataDir: tmp.dir,
+    completeAgentTurnFn: () => new Promise(resolve => { finish = resolve; started(); })
+  });
+  const a = 'conv-full-a', b = 'conv-full-b';
+  writeActiveConversationContext(dataDir, {
+    activeConversationId: a,
+    runningConversationIds: [a, b],
+    windows: [{ conversationId: a, cwd, focused: true }, { conversationId: b, cwd }]
+  });
+  const mcp = createExternalAgentMcpServer({ service, dataDir });
+  const prompt = 'Inspect the shared workspace. '.repeat(500);
+  const call = (text, name = 'external_worker_run') => ({ name, args: { prompt: text, cwd } });
+  const wrapped = text => ({ name: 'call_mcp_tool', args: { ToolName: 'external_worker_run', Arguments: JSON.stringify({ prompt: text, cwd }) } });
+  const created_at = new Date().toISOString();
+  const planner = (tool_calls, step_index = 7) => ({ type: 'PLANNER_RESPONSE', step_index, created_at, tool_calls });
+  const complete = planner([call('Another tool call', 'other_tool'), wrapped(prompt)]);
+  const truncated = { ...planner([wrapped('')]), truncated_fields: ['tool_calls'] };
+  const generic = { type: 'GENERIC', step_index: 8 };
+  function write(id, name, entries, suffix = '') {
+    const logs = join(tmp.dir, 'brain', id, '.system_generated', 'logs');
+    mkdirSync(logs, { recursive: true });
+    writeFileSync(join(logs, name), entries.map(row => JSON.stringify(row) + '\n').join('') + suffix);
+  }
+  write(a, 'transcript.jsonl', [planner([call('Different task')])]);
+  write(b, 'transcript.jsonl', [truncated, generic]);
+  const parent = options => resolveParentConversationId({ cwd, prompt, dataDir, appDataDir: tmp.dir, env: {}, ...options });
+  assert.equal(parent(), '', 'missing full transcript');
+  write(b, 'transcript_full.jsonl', [], JSON.stringify(complete).slice(0, -6));
+  assert.equal(parent(), '', 'incomplete full transcript');
+  write(b, 'transcript_full.jsonl', [complete], '{"type":"GENERIC"');
+  assert.equal(parent(), b, 'complete matching record followed by an incomplete line');
+
+  async function verifyRunningWorker(expected) {
+    startedSignal = new Promise(resolve => { started = resolve; });
+    const request = mcp.handleToolCall({ name: 'external_worker_run', arguments: { prompt, cwd } });
+    try {
+      await Promise.race([startedSignal, request.then(() => assert.fail('Worker finished before starting'))]);
+      const getActive = (conversationId, includeUnscoped = false) => service.getWorkerStatus({ conversationId, includeUnscoped }).active;
+      assert.equal(getActive(a).length, 0);
+      assert.equal(getActive(b).length, expected ? 1 : 0);
+      const live = getActive(b, true);
+      assert.equal(live.length, 1);
+      assert.equal(live[0].parentConversationId, expected);
+      assert.equal(getActive(a, true).some(worker => worker.sessionId === live[0].sessionId), !expected);
+    } finally {
+      finish?.({ ok: true, text: 'Done' });
+    }
+    const result = JSON.parse((await request).content[0].text);
+    assert.equal(result.ok, true, result.error);
+    assert.equal(readSession(result.sessionId).parentConversationId, expected);
+  }
+  await verifyRunningWorker(b);
+
+  const byTime = { ...planner([{ name: 'call_mcp_tool', args: { ToolName: 'external_worker_run', Arguments: '{"prompt":"[truncated' } }]), step_index: undefined };
+  write(b, 'transcript.jsonl', [byTime]);
+  assert.equal(parent(), b, 'nested arguments without a marker use unique timestamp and type');
+  write(b, 'transcript_full.jsonl', [complete, { ...complete, step_index: 6 }]);
+  assert.equal(parent(), '', 'nonunique timestamp');
+  write(b, 'transcript_full.jsonl', [complete], ' '.repeat(512 * 1024));
+  assert.equal(parent(), '', 'matching line lies outside the bounded tail');
+  write(b, 'transcript_full.jsonl', [complete]);
+  write(a, 'transcript.jsonl', [planner([wrapped(prompt)])]);
+  assert.equal(parent(), '', 'identical in-flight prompts remain ambiguous');
+  assert.equal(parent({ explicitId: b }), b, 'explicit IDs take precedence');
+  await verifyRunningWorker(undefined);
+});
 
 test('MCP worker uses explicit or unambiguous workspace cwd and rejects unsafe omissions', async t => {
   let workerCalls = 0;
@@ -4055,4 +4153,36 @@ test('CodeBuddy CLI orchestration supports lazy probing, ephemeral non-persisten
   assert.equal(escapeRes.ok, false);
   assert.equal(escapeRes.code, 'workspace-boundary-violation');
   assert.ok(/outside workspace cwd/i.test(escapeRes.error));
+});
+
+test('direct API workers calibrate saved Gemini 4 Hydrogen none before sending requests', async t => {
+  const { dir } = makeTempDir();
+  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  const target = 'hydrogen::gemini-4-hydrogen';
+  writeFileSync(join(dir, 'settings.json'), JSON.stringify({
+    externalSubagents: true, externalWorkerTarget: target, externalWorkerEffort: 'none'
+  }));
+  const bodies = [];
+  const service = createExternalAgentService({
+    dataDir: dir,
+    providerStore: {
+      list: () => [],
+      resolveModel: () => ({ ok: true, protocol: 'gemini', baseUrl: 'https://generativelanguage.googleapis.com/v1beta', model: 'gemini-4-hydrogen', apiKey: 'test-key' })
+    },
+    fetcher: async (_url, init) => {
+      bodies.push(JSON.parse(init.body));
+      return new Response(JSON.stringify({ candidates: [{ content: { parts: [{ text: 'Done' }] }, finishReason: 'STOP' }] }));
+    }
+  });
+  const legacy = await service.ask({ prompt: 'Check Hydrogen', enableProviderWebSearch: false });
+  assert.equal(legacy.ok, true, legacy.error);
+  assert.equal(legacy.reasoningEffort, undefined);
+  assert.equal(bodies[0].generationConfig?.thinkingConfig, undefined);
+  const worker = await service.runWorker({ prompt: 'Check Hydrogen', cwd: dir, enableProviderWebSearch: false });
+  assert.equal(worker.ok, true, worker.error);
+  assert.equal(worker.reasoningEffort, undefined);
+  assert.equal(bodies[1].generationConfig?.thinkingConfig, undefined);
+  const explicit = await service.ask({ prompt: 'Check Hydrogen', reasoningEffort: 'xhigh', enableProviderWebSearch: false });
+  assert.equal(explicit.ok, true, explicit.error);
+  assert.deepEqual(bodies[2].generationConfig.thinkingConfig, { thinkingLevel: 'XHIGH' });
 });

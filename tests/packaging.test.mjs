@@ -380,15 +380,27 @@ test('PR #164 package manifest includes all 4 Office Preview modules and validat
 });
 
 
+test('WebDAV runtime and locale modules are required in release archives', () => {
+  const required = [
+    'lib/locales/webdav.mjs',
+    ...['client', 'keyring', 'local', 'snapshot', 'sync'].map(name => `lib/webdav-${name}.mjs`)
+  ];
+  for (const path of required) {
+    assert(bundle.files.some(file => file.path === path));
+    const files = bundle.files.filter(file => file.path !== path);
+    assert.throws(() => validatePackage({ ...bundle, files }), error => error.message.includes(path));
+  }
+});
+
 const optionalPaths = [
   ['mcp_config.json', 'externalSubagents'],
   ['skills/external-subagent/SKILL.md', 'externalSubagents'],
-  ['skills/branch-session/SKILL.md', 'responseBranch'],
-  ['rules/AGENTS.md', 'bundledRules']
+  ['skills/branch-session/SKILL.md', 'responseBranch']
 ];
 
 test('optional component matching is limited to managed files and skill trees', () => {
   for (const [path, key] of optionalPaths) assert.equal(optionalComponentSetting(path), key);
+  assert.equal(optionalComponentSetting('rules/AGENTS.md'), undefined);
   assert.equal(optionalComponentSetting('skills/external-subagent-extra/SKILL.md'), undefined);
   assert.equal(optionalComponentSetting('rules/other.md'), undefined);
   assert.equal(optionalComponentSetting('scripts/external-agent-mcp.mjs'), undefined);
@@ -415,7 +427,7 @@ test('install and settings changes keep pristine optional files and a receipt fo
   await installPlugin({ bundle, home: s.home, stop: noopStop });
   check();
   assert.equal(existsSync(join(s.paths.installed, 'skills', 'external-subagent')), false);
-  await sync(() => settings.set({ externalSubagents: true, responseBranch: false, bundledRules: false }));
+  await sync(() => settings.set({ externalSubagents: true, responseBranch: false }));
   check();
   assert.equal(existsSync(join(s.paths.installed, 'skills', 'branch-session')), false);
   await sync(() => settings.reset());
@@ -431,11 +443,36 @@ test('checkout and worktree destinations keep source files during install and li
   atomicJson(receiptPath, { files: bundle.files.map(({ path, sha256 }) => ({ path, sha256 })) });
   const settings = createSettingsStore(s.paths.data);
   await updateInstalledComponentSettings({ home: s.home, pluginDir: s.paths.installed, dataDir: s.paths.data }, settings,
-    () => settings.set({ externalSubagents: false, responseBranch: false, bundledRules: false }));
+    () => settings.set({ externalSubagents: false, responseBranch: false }));
   await assert.rejects(installPlugin({ bundle, home: s.home, stop: noopStop }), /源码仓库/);
   for (const [path] of optionalPaths) {
     assert.equal(sha256(readFileSync(join(s.paths.installed, path))), bundle.files.find(file => file.path === path).sha256);
   }
   assert.equal(Object.hasOwn(JSON.parse(readFileSync(receiptPath, 'utf8')), 'optionalFiles'), false);
   assert.equal(existsSync(join(s.paths.data, 'optional-components')), false);
+});
+
+test('safety monitor runtime and locale modules are required in release archives', () => {
+  for (const path of ['lib/safety-monitor.mjs', 'lib/locales/safety-monitor.mjs']) {
+    assert(bundle.files.some(file => file.path === path));
+    const files = bundle.files.filter(file => file.path !== path);
+    assert.throws(() => validatePackage({ ...bundle, files }), error => error.message.includes(path));
+  }
+});
+
+test('Wave 4 Claude bridge, companion mods registry/docs, and locale modules are required in release archives and update bootstrap', () => {
+  const wave4Required = [
+    'lib/claude-bridge.mjs',
+    'lib/companion-mods.mjs',
+    'lib/locales/wave4.mjs',
+    'plugins/registry.json',
+    'docs/COMPANION_PLUGINS.md'
+  ];
+  for (const path of wave4Required) {
+    assert(bundle.files.some(file => file.path === path), `bundle must include ${path}`);
+    const files = bundle.files.filter(file => file.path !== path);
+    assert.throws(() => validatePackage({ ...bundle, files }), error => error.message.includes(path));
+  }
+  const updateMgrSrc = readFileSync(join(repoRoot, 'lib', 'update-manager.mjs'), 'utf8');
+  assert.ok(updateMgrSrc.includes("'locales/wave4'"), 'update-manager.mjs must bootstrap locales/wave4');
 });

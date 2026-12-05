@@ -31,6 +31,9 @@
 >
 > Fork notice: [alexzhong233/agy-powertools](https://github.com/alexzhong233/agy-powertools) tracks upstream `beta` with added local **CodeBuddy CLI** subagent support (4-tier permissions and runtime workspace-write containment guard) and points in-app auto-updates to this fork's GitHub Releases.
 
+> [!IMPORTANT]
+> **Update Notice**: **Stage updates** are now **off by default** for new installations (existing saved user settings are preserved). You can toggle **Stage updates** anytime in **Powertools -> Settings -> Stats & Chat -> Conversation enhancements**.
+
 ---
 
 ## Screenshots
@@ -115,7 +118,7 @@
 - **Overview progress and taskbar unread badges**: Parses native step checklists in Overview with a 3D particle orb, 20-dot progress bar, collapsible quotas, narrow-window pinning, and single-line subagent stats; shows `(N)` unread counts in the window title when background chats finish.
 - **Multi-account switching and no-TUN proxy (off by default)**: Isolates multiple Google accounts locally via Windows Credential Manager, macOS Keychain, or Linux Secret Service (with optional auto-switch on depletion and manual OAuth code fallback); routes only Antigravity through HTTP/SOCKS5 with one-click proxy auto-detection, connectivity testing, and Force HTTP/1.1.
 - **SSH remote and WSL2 support**: Reads remote session and dashboard telemetry in desktop `SSH` windows over local OpenSSH without installing anything on the server; handles Windows + WSL2 cross-system CDP bridging (NAT and Mirrored), credential isolation, and relaunches.
-- **Experimental AI features (off by default)**: Includes **Subagents (Powertools)** (delegate local repository tasks via official MCP to local OpenAI Codex or custom provider models with per-conversation scoping, selection Quote chips, native collapsible tool groups, 4-protocol SSE streaming, automatic context compaction, docked side pane, full-screen workspace, and provider-native web search), Thinking translation (built-in login-free translation or custom AI streaming, bilingual view, optional step summary translation), auto-translate new conversation titles, composer `Tab` intent prediction, composer prompt enhancer (`Alt+Shift+E` in-place draft rewrite with one-click restore), and multi-protocol custom providers (OpenAI, OpenAI Responses, Anthropic, Gemini over `http://` or `https://`).
+- **Experimental AI features (off by default)**: Includes **Subagents (Powertools)** (delegate local repository tasks via official MCP to local OpenAI Codex, local Claude Code CLI, or custom provider models with per-conversation scoping, selection Quote chips, native collapsible tool groups, 4-protocol SSE streaming, automatic context compaction, docked side pane, full-screen workspace, and provider-native web search), Thinking translation (built-in login-free translation or custom AI streaming, bilingual view, optional step summary translation), auto-translate new conversation titles, composer `Tab` intent prediction, composer prompt enhancer (`Alt+Shift+E` in-place draft rewrite with one-click restore), multi-protocol custom providers (OpenAI, OpenAI Responses, Anthropic, Gemini over `http://` or `https://`), and a curated **Companion mods** directory with local detection (`agy-powertools-mods-<slug>` convention, see [Companion Plugin Authoring Guide](docs/COMPANION_PLUGINS.md)).
 
 ---
 
@@ -162,16 +165,9 @@ sh ./install.sh
 
 Reinstalling keeps your saved settings and does not force-close Antigravity. Restart Antigravity once you finish your current task; **Powertools** will appear in the left sidebar. On macOS, opening the original `Antigravity.app` automatically relaunches once with the debug flag when needed (or create a direct-launch app in `~/Applications` from Settings).
 
-### Updates and uninstall
+The direct launch app at `~/Applications/Antigravity (Powertools).app` uses `LSUIElement` to hide its own running Dock icon. If you pin the launcher, the original `Antigravity.app` appears as a separate running tile because macOS matches Dock tiles by bundle ID and the signed app retains its own bundle ID. To remove the launcher, choose **Delete launcher app** under **System** in **Settings**, or reveal it in Finder and drag it to the Trash.
 
-> [!IMPORTANT]
-> **Upgrading from v2.17.3 or earlier**: Because `v2.18.0+` introduced a top-level `mcp_config.json`, older local updaters reject in-app hot updates. Copy and send the prompt below to your Agent for a one-time overwrite upgrade (keeps all settings, accounts, and chat history; see [#193](https://github.com/WhiteBr1ck/agy-powertools/issues/193)). Cross-version validation and banner dismissal are permanently fixed in `v2.19.1+`:
->
-> ```text
-> Please overwrite-upgrade Agy Powertools to the latest version from https://github.com/WhiteBr1ck/agy-powertools . Read README_EN.md and docs/INSTALL_AGENT.md first, run the unified installer without force-closing Antigravity, preserve all existing settings, accounts, and chats, verify the installed version, and remind me to restart.
-> ```
->
-> Prefer a manual upgrade? Run `install.ps1` / `install.sh` above to overwrite-install once.
+### Updates and uninstall
 
 - **In-app updates**: Go to **Powertools -> Settings -> About -> Check for updates** and click **Install update**. Packages are SHA-256 verified and roll back automatically if startup fails.
 - **Uninstall**: Run `powershell -NoProfile -ExecutionPolicy Bypass -File .\uninstall.ps1` (Windows) or `sh ./uninstall.sh` (macOS / Linux / WSL2). Append `--keep-settings` to keep your preferences. Native chat history, accounts, and other plugins are untouched.
@@ -222,7 +218,7 @@ Every option applies live across the 6 categorized tabs in **Powertools -> Setti
 | Composer quota indicator | Off | Displays active model quota beside the context ring (`Auto`, `5h`, `Weekly`, or concentric `5h + Weekly`) |
 | Task progress / Show quota in Overview | On / Off | 3D particle orb (individually toggleable), 20-dot bar, live step checklist, and collapsible quota section in Overview |
 | Subagent stats / Turn duration / Footer | On / On / Off | Per-subagent telemetry, turn duration headers (click for tools), and optional reply footer stats |
-| Stage updates / Parallel search & read | On / Off | Short progress updates folded on completion; optional guidance to batch file searches and reads |
+| Stage updates / Parallel search & read | Off / Off | Short progress updates folded on completion; optional guidance to batch file searches and reads |
 | Auto-expand thinking blocks | Off | Keeps main-chat thinking blocks expanded during and after generation while respecting manual collapse |
 | Auto-collapse finished MCP tool cards | Off | Collapses completed native MCP tool cards without folding running, waiting/approval, errored, or manually expanded cards |
 | Full-text search in native picker | On | Searches message bodies, code blocks, and terminal commands inside the native search modal |
@@ -279,10 +275,45 @@ Every option applies live across the 6 categorized tabs in **Powertools -> Setti
 The extensions listed below are maintained and distributed independently by community authors and are not bundled with official Powertools releases. They coexist with Powertools through documented boundaries (such as marking injected DOM roots with `data-agy-ext-root`); installation, compatibility, and issue tracking belong to each project's repository. Review third-party code and risks before installing.
 
 - **[agy-supplier-models](https://github.com/holoiallo/agy-supplier-models)** (by [`@holoiallo`](https://github.com/holoiallo), [Releases](https://github.com/holoiallo/agy-supplier-models/releases)): Standalone companion plugin that reuses Powertools custom provider configurations to surface third-party models in the native model selector for direct main-chat use, tool calling, and mixed-model workflows.
+- **[agy-colab-panel](https://github.com/cyscjl/agy-colab-panel)** (by [`@cyscjl`](https://github.com/cyscjl), [Releases](https://github.com/cyscjl/agy-colab-panel/releases)): Standalone companion plugin for monitoring Google Colab CU balance, RAM/GPU usage, keep-alive, and auto-queue inside Antigravity.
 
 ---
 
 ## Changelog
+
+### v2.20.0-beta.14
+
+**Defaults & Important Changes**
+- `settings` **Stage updates** (along with parallel search rules and context target override) are now off by default for new installs and resets while preserving existing saved user settings. Removed the legacy bundled `rules/AGENTS.md` file and toggle.
+
+**Compatibility & Fixes**
+- `i18n` Complete 13-language coverage for Antigravity v2.37 and v2.38 Settings, context menus, and tooltips (#349, PR #350 and #365), fix TreeWalker pruning that skipped `<input>` and `<textarea>` placeholders (#384), and fast-path skip Powertools roots to eliminate Settings lag.
+- `composer` Unify >20 MB file drop/paste routing and restore dictation OAuth scopes (PR #343), restore the inline footer status row, align v2.38 sidebar icons (PR #376), and improve long-chat intent prediction plus GPT/Gemini 4 `xhigh` effort presets (#374, #358, PR #357 and #359).
+- `lifecycle` Support symlinked `.gemini` and `antigravity` roots with `EXDEV`-safe backup and rollback (#336, PR #353), and document macOS direct-launch icon removal (#378).
+- `accounts` Add JWT email fallback recognition and 13-language login-screen manual recovery (#367, PR #368); fix SSH remote TPS/context telemetry fallbacks and narrow composer wrapping (#373).
+- `ui` Add per-section reset icons in Settings, filter Pricing dynamically by live models and hide expired promo toggles, remove inner blue focus rings on pill search bars, hide finished unattributed subagents in Overview, and add sidebar conversation **Copy file path** (#361) and **Export as Markdown** (#282, PR #363).
+
+**Beta Features**
+- `subagents` Add local **Claude Code CLI** backend to External Subagents (PR #372) with on-demand discovery in the unified picker.
+- `git` Add optional native-tray Composer Git bar (PR #380, off by default) with click-to-open workspace folder, searchable branch picker, worktree checkout paths, and safe `git switch`.
+- `usage` Add unified **Extra usage sources** with local T3 Code Antigravity ACP discovery (PR #335, off by default); add local offline quota snapshots, account notes, and click burn-curve popovers (#375).
+- `plugins` Add **Plugins for Powertools** curated directory and local detector featuring `agy-supplier-models` (@holoiallo) and `agy-colab-panel` (@cyscjl).
+
+### v2.20.0-beta.13
+
+**Compatibility & Fixes**
+- `sidebar` Resolve the wrapped `group/plugin-row` in Antigravity v2.38.0 to keep Powertools navigation and the Running group stacked vertically (#338, #341, #360, PR #340 and #355).
+- `sidecar` Add a Sidecar UI recovery button for the restart deadlock when Powertools is paused (#351). Clean up sidecars that respawn mid-install and pin the native bundle snapshot used at boot.
+- `accounts` Move `Marshal.Copy` into the `AgyWinCred` C# helper for Windows account addition under Electron Node (#369).
+- `composer` Fix intent prediction overlap and yield `Tab` (#366), guard in-place edits while busy and recover the composer (#326), fix horizontal SVG halo shrinkage (PR #330), and restore the top inset highlight on tinted user bubbles (PR #328).
+- `ui` Read the full `transcript_full.jsonl` for truncated tool calls (#325), tolerate GitLens updater metadata (PR #339), align the `164px` Request Events time column (PR #347), and stabilize `useScopedData` and `capabilities().models` to stop infinite renders.
+
+**Beta Features & Performance**
+- `sync` Harden Phase 1 WebDAV sync for non-secret settings over `http://` and `https://`, with an async Windows DPAPI keyring and native Settings controls (split from PR #331).
+- `models` Unify the multi-column `UnifiedModelPicker` under Plan B, with one global default model and per-feature inline pickers.
+- `usage` Add the default-off `includeSafetyMonitor` option to include `sir_flash_lite` and `severe_internal_risks_agy` safety checks in Usage and Request Events (#332).
+- `ui` Add a custom sidebar title prompt and eliminate races in manual retitling (PR #329). Localize the home greeting and suggestions in 13 languages while preserving `zh-TW` usernames (PR #333).
+- `perf` Speed up Dashboard, Overview cross-filtering, and Request Events search, deduplicate i18n mutation batches, batch sidebar reads and writes, and cache session file snapshots.
 
 ### v2.20.0-beta.12
 

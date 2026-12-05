@@ -651,6 +651,26 @@ import { getLocalePack, SUPPORTED_LANGUAGES } from '../lib/locales/index.mjs';
 import { nativeSource, swarmI18nSource } from '../lib/native-host.mjs';
 
 const packLanguages = SUPPORTED_LANGUAGES.filter(language => getLocalePack(language));
+
+test('Request Events safety model toggle and paused recovery label are localized', () => {
+  const label = 'Show safety-check model usage in Request Events (Beta)';
+  const panels = readFileSync('lib/native-panels.js', 'utf8');
+  assert.equal(panels.split(label).length - 1, 2);
+  assert.match(panels, /在请求事件中显示检查模型消耗 \(Beta\)/);
+  assert.equal(toZhTw('在请求事件中显示检查模型消耗 (Beta)'), '在請求事件中顯示檢查模型消耗 (Beta)');
+  for (const language of SUPPORTED_LANGUAGES) {
+    const pack = getLocalePack(language);
+    if (pack) {
+      const translated = pack.uiEntries[label];
+      assert.ok(translated && translated !== label, language);
+      assert.doesNotMatch(translated, /[\u00b7\u2022\u2027\u30fb]/u);
+    }
+    const html = renderAuxPaneHtml({ language });
+    const action = pack?.sidecar.reenable ?? { 'zh-CN': '重新启用 Powertools', 'zh-TW': '重新啟用 Powertools', en: 'Re-enable Powertools' }[language];
+    assert.ok(action && html.includes(action), language);
+    assert.doesNotMatch(action, /[\u00b7\u2022\u2027\u30fb]/u);
+  }
+});
 test('local HTML preview copy is available in all nine locale packs', () => {
   const keys = [
     "Local HTML preview in built-in browser",
@@ -3267,6 +3287,314 @@ test('CodeBuddy picker labels localize cleanly across all 13 languages without f
       const rendered = uiText(zh, en, lang);
       assert.equal(rendered, pack.uiEntries[en], `${lang}: uiText mismatch for ${en}`);
       assert.doesNotMatch(rendered, forbiddenDot, `${lang}: forbidden dot in ${en}`);
+    }
+  }
+});
+
+test('Issue #326 edit feedback resolves in all 13 languages', () => {
+  const context = vm.createContext({
+    document: { querySelectorAll: () => [] },
+    MutationObserver: class { observe() {} disconnect() {} },
+    __agyToZhTw: toZhTw
+  });
+  vm.runInContext(readFileSync('lib/native-i18n.js', 'utf8'), context);
+  const { uiText } = context.__agyI18n;
+  const client = readFileSync('lib/native-client.js', 'utf8');
+  const messages = [
+    ['请等待当前轮次结束后再编辑消息。', '請等待目前輪次結束後再編輯訊息。', 'Wait for the current turn to finish before editing this message.'],
+    ['暂时无法编辑此消息。', '暫時無法編輯此訊息。', 'This message cannot be edited right now.'],
+    ['无法回退到此消息。你的修改已保留。', '無法回退到此訊息。你的修改已保留。', 'Could not revert to this message. Your edit was kept.'],
+    ['无法发送编辑后的消息。你的修改已保留。', '無法傳送編輯後的訊息。你的修改已保留。', 'Could not send the edited message. Your edit was kept.']
+  ];
+  assert.equal(SUPPORTED_LANGUAGES.length, 13);
+  for (const [zh, tw, en] of messages) {
+    assert.ok(client.includes(`editText('${zh}', '${en}')`));
+    assert.equal(uiText(zh, en, 'zh-CN'), zh);
+    assert.equal(uiText(zh, en, 'zh-TW'), tw);
+    assert.equal(uiText(zh, en, 'en'), en);
+    for (const lang of packLanguages) {
+      const pack = getLocalePack(lang);
+      context.__agyLocalePack = pack;
+      assert.ok(pack.uiEntries[en], `${lang}: ${en}`);
+      assert.notEqual(pack.uiEntries[en], en);
+      assert.equal(uiText(zh, en, lang), pack.uiEntries[en]);
+    }
+  }
+});
+
+
+test('home copy is localized in all supported languages and preserves names, prose, code, and unrelated aria labels', () => {
+  const username = '赵发 软件 $&';
+  assert.notEqual(toZhTw(username), username);
+  const greeting = `wELCOME BACK, ${username}. wHERE SHOULD WE PICK UP?`;
+  const suggestions = ['Brief me on my meetings every morning', 'Catch up on my recent meeting notes', 'Turn a doc into a slide deck', 'Dismiss suggestion'];
+  const simplified = ['每天早上为我汇总会议安排', '帮我补上最近的会议纪要', '把文档转成幻灯片', '忽略此建议'];
+  const makeElement = (selectors, initial = {}) => {
+    const attrs = new Map(Object.entries(initial));
+    return {
+      nodeType: 1, isConnected: true,
+      closest(selector) { return selector.split(',').some(part => selectors.includes(part)) ? this : null; },
+      getAttribute: name => attrs.get(name) ?? null,
+      hasAttribute: name => attrs.has(name),
+      setAttribute: (name, value) => attrs.set(name, value),
+      removeAttribute: name => attrs.delete(name)
+    };
+  };
+  const text = (nodeValue, parentElement) => ({ nodeType: 3, nodeValue, parentElement, isConnected: true });
+  const dismiss = makeElement(['button'], { title: 'DISMISS SUGGESTION', 'aria-label': 'dismiss suggestion' });
+  const plain = makeElement([]);
+  const reply = makeElement(['h1', 'button', '[data-testid="agent-response"]']);
+  const code = makeElement(['h1', 'button', 'code'], { title: suggestions[3], 'aria-label': suggestions[3] });
+  const edit = makeElement(['button', '[contenteditable]'], { 'aria-label': suggestions[3] });
+  const arbitraryAria = makeElement(['button'], { 'aria-label': 'Settings' });
+  const heading = text(greeting, makeElement(['h1']));
+  const suggestionNodes = suggestions.map(source => text(source.toUpperCase(), dismiss));
+  const excludedNodes = [text(greeting, plain), text(greeting, reply), text(greeting, code), text(suggestions[0], plain), text(suggestions[3], reply)];
+  const nodes = [heading, ...suggestionNodes, ...excludedNodes];
+  const originals = nodes.map(node => node.nodeValue);
+  const elements = [dismiss, code, edit, arbitraryAria];
+  let observer;
+  const document = {
+    nodeType: 9,
+    createTreeWalker() { let i = 0; return { nextNode: () => nodes[i++] || null }; },
+    querySelectorAll(selector) { assert.match(selector, /aria-label/); return elements; }
+  };
+  const ctx = vm.createContext({
+    document, NodeFilter: { SHOW_TEXT: 4 }, __agyToZhTw: toZhTw,
+    MutationObserver: class {
+      constructor(callback) { observer = callback; }
+      observe(_, options) { assert.ok(options.attributeFilter.includes('aria-label')); }
+      disconnect() {}
+    }
+  });
+  vm.runInContext(readFileSync('lib/native-i18n.js', 'utf8'), ctx);
+  assert.equal(SUPPORTED_LANGUAGES.length, 13);
+  assert.equal(SUPPORTED_LANGUAGES.map(getLocalePack).filter(Boolean).length, 10);
+  for (const language of SUPPORTED_LANGUAGES) {
+    const pack = getLocalePack(language);
+    ctx.__agyLocalePack = pack;
+    ctx.__agyLocalization.apply(language, false, true);
+    const labels = pack ? suggestions.map(key => pack.entries[key]) : language === 'zh-TW' ? simplified.map(toZhTw) : simplified;
+    assert.ok(labels.every(label => typeof label === 'string' && label.length > 0), language);
+    const template = '欢迎回来，$1。要从哪里继续？';
+    const expected = pack?.homeGreeting ?? (language === 'zh-TW' ? toZhTw(template) : template);
+    assert.equal(heading.nodeValue, language === 'en' ? greeting : expected.replace('$1', () => username), language);
+    assert.deepEqual(suggestionNodes.map(node => node.nodeValue), language === 'en' ? originals.slice(1,5) : labels, language);
+    assert.equal(dismiss.getAttribute('title'), language === 'en' ? 'DISMISS SUGGESTION' : labels[3], language);
+    assert.equal(dismiss.getAttribute('aria-label'), language === 'en' ? 'dismiss suggestion' : labels[3], language);
+    assert.equal(code.getAttribute('title'), suggestions[3]);
+    assert.equal(code.getAttribute('aria-label'), suggestions[3]);
+    assert.equal(edit.getAttribute('aria-label'), suggestions[3]);
+    assert.equal(arbitraryAria.getAttribute('aria-label'), 'Settings');
+    assert.deepEqual(excludedNodes.map(node => node.nodeValue), originals.slice(5), language);
+    for (const key of ['Custom title prompt', 'Retitle current conversation', 'Retitle with AI', 'Title prompt saved', 'Could not save title prompt', 'Conversation title unchanged', 'Conversation retitled', 'Could not retitle conversation', 'Retitling…']) {
+      if (pack) assert.ok(pack.uiEntries[key] && pack.uiEntries[key] !== key, `${language}: ${key}`);
+    }
+  }
+  ctx.__agyLocalization.apply('zh-TW', false);
+  dismiss.setAttribute('aria-label', 'Dismiss suggestion');
+  observer([{ type: 'attributes', target: dismiss, attributeName: 'aria-label' }]);
+  assert.equal(dismiss.getAttribute('aria-label'), toZhTw(simplified[3]));
+  ctx.__agyLocalization.dispose();
+  assert.deepEqual(nodes.map(node => node.nodeValue), originals);
+  assert.equal(dismiss.getAttribute('aria-label'), 'Dismiss suggestion');
+  assert.equal(dismiss.hasAttribute('data-agy-original-aria-label'), false);
+});
+
+test('safety event and inline model picker strings are localized across the dashboard languages', () => {
+  const source = readFileSync('lib/native-panels.js', 'utf8');
+  const catalog = readFileSync('lib/locales/safety-monitor.mjs', 'utf8');
+  const keys = [...catalog.slice(0, catalog.indexOf('const translations')).matchAll(/'([^']+)'/g)].map(match => match[1]);
+  assert.equal(keys.length, 15);
+  assert.equal(toZhTw('安全预检'), '安全預檢');
+  assert.equal(toZhTw('未配置模型'), '未配置模型');
+  assert.equal(packLanguages.length, 10);
+  for (const en of keys) {
+    const pair = [...source.matchAll(/text\('([^']+)'\s*,\s*'([^']+)'\)/g)].find(match => match[2] === en);
+    assert.ok(pair, en);
+    for (const value of [pair[1], toZhTw(pair[1]), en, ...packLanguages.map(language => getLocalePack(language).uiEntries[en])]) {
+      assert.ok(value?.trim(), en);
+      assert.doesNotMatch(value, /[\u00b7\u2022\u2027\u30fb]/u, en);
+    }
+  }
+});
+
+
+test('native labels added for versions 2.37 and 2.38 have entries in all thirteen languages', () => {
+  const source = readFileSync('lib/native-i18n.js', 'utf8').replace(
+    '  pairs.push(...linkMenuPairs, ...recentNativePairs, ...v238Pairs);',
+    '  globalThis.releasePairs = [recentNativePairs, [...v238Pairs, ...linkMenuPairs.filter(([key]) => key === "Side Panel Preview (Default)")]];\n  pairs.push(...linkMenuPairs, ...recentNativePairs, ...v238Pairs);'
+  );
+  const context = vm.createContext({
+    document: { nodeType: 9, createTreeWalker: () => ({ nextNode: () => null }), querySelectorAll: () => [] },
+    NodeFilter: { SHOW_TEXT: 4 }, __agyToZhTw: toZhTw,
+    MutationObserver: class { observe() {} disconnect() {} }
+  });
+  vm.runInContext(source, context);
+  const { t, uiText } = context.__agyI18n;
+  assert.deepEqual(Array.from(context.releasePairs, pairs => pairs.length), [222, 21]);
+  for (const language of SUPPORTED_LANGUAGES) {
+    const pack = getLocalePack(language);
+    context.__agyLocalePack = pack;
+    for (const [key, zh] of context.releasePairs.flat()) {
+      const expected = pack ? pack.entries[key] : language === 'zh-CN' ? zh : language === 'zh-TW' ? toZhTw(zh) : key;
+      assert.ok(expected, `${language}: missing ${key}`);
+      assert.equal(t(key, language), expected, `${language}: ${key}`);
+    }
+    for (const dynamic of ['Select Sidebar Item 3', 'Move to Group: Backend', 'All changes since main', '4 tasks running']) {
+      if (language !== 'en') assert.notEqual(t(dynamic, language), dynamic, `${language}: ${dynamic}`);
+    }
+    const pathLabel = uiText('\u590d\u5236\u5bf9\u8bdd\u8def\u5f84', 'Copy conversation path', language);
+    if (pack) assert.equal(pathLabel, pack.uiEntries['Copy conversation path']);
+    if (language === 'zh-TW') assert.equal(pathLabel, '\u8907\u88fd\u5c0d\u8a71\u8def\u5f91');
+  }
+});
+
+test('a reused native text node restores its original title when moved into a sidebar conversation link', () => {
+  let conversationLink = false;
+  let observe;
+  const link = { closest: selector => selector.includes('[role="navigation"]') ? {} : null };
+  const label = { closest: selector => conversationLink && selector === 'a[href^="/c/"]' ? link : null };
+  const original = 'Move to Group: Backend';
+  const text = { nodeType: 3, nodeValue: original, parentElement: label, isConnected: true };
+  const context = vm.createContext({
+    document: {
+      nodeType: 9,
+      createTreeWalker() { let next = text; return { nextNode() { const current = next; next = null; return current; } }; },
+      querySelectorAll: () => []
+    },
+    NodeFilter: { SHOW_TEXT: 4 },
+    MutationObserver: class { constructor(callback) { observe = callback; } observe() {} disconnect() {} }
+  });
+  vm.runInContext(readFileSync('lib/native-i18n.js', 'utf8'), context);
+  assert.notEqual(text.nodeValue, original);
+  conversationLink = true;
+  observe([{ type: 'childList', target: label, addedNodes: [text] }]);
+  assert.equal(text.nodeValue, original);
+  conversationLink = false;
+  observe([{ type: 'childList', target: label, addedNodes: [text] }]);
+  assert.notEqual(text.nodeValue, original);
+  conversationLink = true;
+  text.nodeValue = 'New user title';
+  observe([{ type: 'childList', target: label, addedNodes: [text] }]);
+  assert.equal(text.nodeValue, 'New user title');
+});
+
+test('TreeWalker with SHOW_ELEMENT translates nested input placeholders while skipping Powertools root mutations with zero scan cost', () => {
+  const makeInput = placeholder => {
+    const attrs = new Map([['placeholder', placeholder]]);
+    return {
+      nodeType: 1,
+      tagName: 'INPUT',
+      isConnected: true,
+      matches: sel => sel.split(',').some(s => s.trim() === 'input' || s.trim() === '[placeholder]'),
+      closest: sel => sel.split(',').some(s => s.trim() === 'input') ? {} : null,
+      getAttribute: k => attrs.has(k) ? attrs.get(k) : null,
+      setAttribute: (k, v) => attrs.set(k, String(v)),
+      hasAttribute: k => attrs.has(k),
+      removeAttribute: k => attrs.delete(k)
+    };
+  };
+  const searchSettings = makeInput('Search settings');
+  const searchShortcuts = makeInput('Search shortcuts...');
+  const enterApiKey = makeInput('Enter API key');
+  const ptChild = {
+    nodeType: 1,
+    tagName: 'DIV',
+    isConnected: true,
+    closest: sel => sel.includes('[data-agy-powertools-root]') ? {} : null,
+    contains: () => { throw new Error('must never call contains() on Powertools root mutations'); },
+    matches: () => false,
+    getAttribute: () => null
+  };
+  const modalNodes = [searchSettings, searchShortcuts, enterApiKey];
+  let observerCb = null;
+  let walkCount = 0;
+  const document = {
+    nodeType: 9,
+    body: { nodeType: 1, closest: () => null, getAttribute: () => null, matches: () => false },
+    createTreeWalker: (_root, _mask, filter) => {
+      walkCount += 1;
+      const accepted = modalNodes.filter(n => !filter?.acceptNode || filter.acceptNode(n) === 1);
+      let idx = 0;
+      return { nextNode: () => accepted[idx++] || null };
+    }
+  };
+  const ctx = vm.createContext({
+    document,
+    NodeFilter: { SHOW_ELEMENT: 1, SHOW_TEXT: 4, FILTER_ACCEPT: 1, FILTER_REJECT: 2 },
+    MutationObserver: class { constructor(cb) { observerCb = cb; } observe() {} disconnect() {} },
+    __agyToZhTw: toZhTw,
+    __agyInitialSettings: { language: 'zh-CN' }
+  });
+  vm.runInContext(readFileSync('lib/native-i18n.js', 'utf8'), ctx);
+  assert.equal(searchSettings.getAttribute('placeholder'), '搜索设置');
+  assert.equal(searchShortcuts.getAttribute('placeholder'), '搜索快捷键...');
+  assert.equal(enterApiKey.getAttribute('placeholder'), '输入 API 密钥');
+
+  // Mutations inside [data-agy-powertools-root] must be skipped completely without walking or scanning.
+  const walksBefore = walkCount;
+  observerCb([
+    { type: 'childList', target: ptChild, addedNodes: [ptChild], removedNodes: [] },
+    { type: 'attributes', target: ptChild, attributeName: 'data-testid' },
+    { type: 'characterData', target: { nodeType: 3, parentElement: ptChild, nodeValue: 'Settings' } }
+  ]);
+  assert.equal(walkCount, walksBefore, 'Powertools root mutations must incur zero TreeWalker scans');
+  ctx.__agyLocalization.dispose();
+});
+
+test('Antigravity 2.38.0 Settings additions localize across all 13 languages without forbidden dots', () => {
+  const ctx = vm.createContext({
+    document: { nodeType: 9, createTreeWalker: () => ({ nextNode: () => null }), querySelectorAll: () => [] },
+    NodeFilter: { SHOW_TEXT: 4 },
+    __agyToZhTw: toZhTw,
+    MutationObserver: class { observe() {} disconnect() {} }
+  });
+  vm.runInContext(readFileSync('lib/native-i18n.js', 'utf8'), ctx);
+  const { t } = ctx.__agyI18n;
+  const keys = [
+    'Configure what the agent can do in local and cloud conversations.',
+    'Cloud',
+    'Controls permissions for cloud conversations.',
+    'Seasonal touches',
+    'Small holiday details through Jan 1',
+    'You can upgrade to a higher Google AI Ultra plan to receive the highest rate limits.',
+    'API Keys',
+    'your Google AI Studio API key',
+    'to use Gemini models at API pricing for chats in Antigravity.',
+    'Gemini API Key',
+    'Enter API key',
+    'Configure global network secrets and environment variables for your cloud environments.',
+    'Network secrets',
+    'Never exposed inside your environment. Injected by the proxy only on requests to allowed hosts.',
+    'Add secret',
+    '+ Add secret',
+    'No global network secrets saved yet.',
+    'Environment variables',
+    'Available directly inside your environment. Code running in the environment can read these values.',
+    'Add variable',
+    '+ Add variable',
+    'No global environment variables saved yet.'
+  ];
+  const forbidden = /[\u00b7\u2022\u2027\u30fb]/u;
+  for (const lang of SUPPORTED_LANGUAGES) {
+    const pack = getLocalePack(lang);
+    ctx.__agyLocalePack = pack;
+    for (const key of keys) {
+      const rendered = t(key, lang);
+      assert.ok(rendered && rendered.trim(), `${lang}: empty translation for ${key}`);
+      assert.doesNotMatch(rendered, forbidden, `${lang}: forbidden dot in ${key}`);
+      if (lang !== 'en' && key !== 'Cloud') {
+        assert.notEqual(rendered, key, `${lang}: untranslated ${key}`);
+      }
+    }
+    const dynamicUpgrade = t('You can upgrade to a higher Google AI Ultra Max plan to receive the highest rate limits.', lang);
+    const dynamicApi = t('to use Gemini models at API pricing for chats in Antigravity Desktop.', lang);
+    assert.doesNotMatch(dynamicUpgrade, forbidden);
+    assert.doesNotMatch(dynamicApi, forbidden);
+    if (lang !== 'en') {
+      assert.notEqual(dynamicUpgrade, 'You can upgrade to a higher Google AI Ultra Max plan to receive the highest rate limits.', `${lang}: dynamicUpgrade`);
+      assert.notEqual(dynamicApi, 'to use Gemini models at API pricing for chats in Antigravity Desktop.', `${lang}: dynamicApi`);
     }
   }
 });

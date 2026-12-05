@@ -1,10 +1,11 @@
+import { extractJwtEmail, extractStandaloneOAuthEnvelopeMeta } from '../lib/ssh-account.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { runInNewContext } from 'node:vm';
 import { createAccountsStore } from '../lib/accounts.mjs';
 import { spawnSync } from 'node:child_process';
 import { createHash, randomUUID } from 'node:crypto';
-import { copyFileSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { copyFileSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import {
@@ -16,6 +17,7 @@ import {
   buildMacKeychainReadScript,
   buildMacKeychainWriteScript,
   createCredentialVault,
+  clearStandaloneDictationToken,
   deleteSecret,
   extractCredentialEmail,
   extractCredentialMeta,
@@ -185,6 +187,47 @@ test('credential vault extracts id_token_email and blocks mismatched writes acro
   assert.equal(winEnvs[1].AGY_CRED_EXPECTED_EMAIL, 'beta@example.com');
 });
 
+test('Windows credential copy and write keep managed-array copying inside AgyWinCred', () => {
+  let script;
+  const vault = createCredentialVault({ platform: 'win32', runSpawn(_cmd, args) {
+    script = args[args.indexOf('-Command') + 1];
+    return { status: 0, stdout: '{"ok":true,"exists":false}', stderr: '' };
+  } });
+  vault.probe({ force: true });
+  const [csharp, powershell] = script.split(/^"@/m);
+  assert.match(csharp, /class AgyWinCred[\s\S]*CopyToCredentialBlob[\s\S]*Marshal\.Copy\(bytes, 0, destination, size\)/);
+  assert.doesNotMatch(powershell, /Marshal\]::Copy\(\$bytes,/);
+  for (const op of ['copy', 'write']) {
+    const branch = powershell.split("$op -eq '" + op + "'")[1].split('} elseif')[0];
+    assert.match(branch, /\[AgyWinCred\]::CopyToCredentialBlob\(\$bytes, \$blobCopy, \$size\)/);
+  }
+});
+
+test('Windows Credential Manager writes and copies nonzero bytes between isolated test targets', { skip: process.platform !== 'win32' }, () => {
+  const from = randomUUID();
+  const to = randomUUID();
+  const value = JSON.stringify({ id_token_email: 'vault-test@example.com', sample: 'X'.repeat(600) });
+  let script;
+  const vault = createCredentialVault({ platform: 'win32', runSpawn(cmd, args, opts) {
+    script = args;
+    return spawnSync(cmd, args, opts);
+  } });
+  try {
+    const written = vault.writeSecret(from, value);
+    assert.equal(written.ok, true, written.error);
+    const copied = spawnSync('powershell.exe', script, {
+      encoding: 'utf8', windowsHide: true, timeout: 12000,
+      env: { ...process.env, AGY_CRED_OP: 'copy', AGY_CRED_SRC: secretTargetFor(from), AGY_CRED_DST: secretTargetFor(to), AGY_CRED_USER: 'agy-test', AGY_CRED_EXPECTED_EMAIL: 'vault-test@example.com', AGY_CRED_EXPECTED_HASH: '' }
+    });
+    assert.equal(copied.status, 0, copied.stderr);
+    assert.equal(JSON.parse(copied.stdout).ok, true, copied.stdout);
+    assert.equal(vault.readSecret(to).value, value);
+  } finally {
+    vault.deleteSecret(from);
+    vault.deleteSecret(to);
+  }
+});
+
 test('Windows PowerShell WIN32_SCRIPT compiles Add-Type and extracts id_token_email across direct JSON, decoy keys, and WSL envelopes', { skip: process.platform !== 'win32' }, () => {
   let capturedScript = '';
   const probeVault = createCredentialVault({
@@ -233,10 +276,12 @@ test('Windows PowerShell WIN32_SCRIPT compiles Add-Type and extracts id_token_em
   const expectedRfEscaped = createHash('sha256').update('rt-escaped-1').digest('hex').slice(0, 12);
   const verifyScript = [
     addTypeBlock,
-    '$cases = @($env:AGY_TEST_C1, $env:AGY_TEST_C2, $env:AGY_TEST_C3, $env:AGY_TEST_C4, $env:AGY_TEST_C5, $env:AGY_TEST_C6, $env:AGY_TEST_C7, $env:AGY_TEST_C8, $env:AGY_TEST_C9)',
+    '$cases = @($env:AGY_TEST_C1, $env:AGY_TEST_C2, $env:AGY_TEST_C3, $env:AGY_TEST_C4, $env:AGY_TEST_C5, $env:AGY_TEST_C6, $env:AGY_TEST_C7, $env:AGY_TEST_C8, $env:AGY_TEST_C9, $env:AGY_TEST_C10)',
     '$out = foreach ($c in $cases) {',
     '  $b = [System.Text.Encoding]::UTF8.GetBytes($c)',
-    '  ([AgyWinCred]::ExtractEmail($b)) + ":" + ([AgyWinCred]::ExtractRefreshHash($b))',
+    '  $unverified = $false',
+    '  $email = [AgyWinCred]::ExtractEmail($b, [ref]$unverified)',
+    '  $email + ":" + ([AgyWinCred]::ExtractRefreshHash($b)) + $(if ($unverified) { ":unverified" })',
     '}',
     'Write-Output ($out -join "|")'
   ].join('\n');
@@ -257,7 +302,8 @@ test('Windows PowerShell WIN32_SCRIPT compiles Add-Type and extracts id_token_em
         AGY_TEST_C6: goKeyringDouble,
         AGY_TEST_C7: goKeyringTriple,
         AGY_TEST_C8: 'go-keyring-base64:!!!not-base64!!!',
-        AGY_TEST_C9: escapedDecoyPayload
+        AGY_TEST_C9: escapedDecoyPayload,
+        AGY_TEST_C10: JSON.stringify({ id_token_email: ' ', token: { id_token: jwtFor('JWT@Example.com') } })
       }
     }
   );
@@ -265,7 +311,7 @@ test('Windows PowerShell WIN32_SCRIPT compiles Add-Type and extracts id_token_em
   const line = String(res.stdout || '').trim().split(/\r?\n/).filter(Boolean).at(-1) || '';
   assert.equal(
     line,
-    `alpha@example.com:${expectedRfA}|real@example.com:|beta@example.com:${expectedRfBeta}|:|mac@example.com:${expectedRfMac}|mac@example.com:${expectedRfMac}|:|:|escaped@example.com:${expectedRfEscaped}`
+    `alpha@example.com:${expectedRfA}|real@example.com:|beta@example.com:${expectedRfBeta}|:|mac@example.com:${expectedRfMac}|mac@example.com:${expectedRfMac}|:|:|escaped@example.com:${expectedRfEscaped}|jwt@example.com::unverified`
   );
 });
 
@@ -1323,4 +1369,49 @@ test('Windows PowerShell batch inspection leaves the Node event loop responsive'
   const result = await pending;
   for (const target of targets) assert.deepEqual(result.get(target), { exists: false, hash: '' });
   assert.deepEqual((await vault.inspectManyAsync([targets[0]])).get(targets[0]), { exists: false, hash: '' });
+});
+
+const jwtFor = (email, alg = 'RS256') => [
+  Buffer.from(JSON.stringify({ alg })).toString('base64url'),
+  Buffer.from(JSON.stringify({ email })).toString('base64url'),
+  'c2ln'
+].join('.');
+
+test('JWT fallback is bounded, canonical and marked as unverified in local and SSH credentials', () => {
+  const token = jwtFor('First.Last+tag@Example.com');
+  assert.equal(extractJwtEmail(token), 'first.last+tag@example.com');
+  for (const candidate of [token.slice(0, -1), `${token}=`, `${token}.extra`, `.${token}`,
+    jwtFor('bad..email@example.com'), jwtFor('bad@example-.com'), jwtFor(' user@example.com'),
+    jwtFor('user@example.com', 'none'), jwtFor('user@example.com').replace(/[^.]+$/, 'a'.repeat(16384))]) {
+    assert.equal(extractJwtEmail(candidate), '');
+  }
+  const extractRemote = text => extractStandaloneOAuthEnvelopeMeta(JSON.stringify({
+    v: 1, token: Buffer.from(text).toString('base64'), scope: null
+  }));
+  for (const extract of [extractCredentialMeta, extractRemote]) {
+    const fallback = extract(JSON.stringify({ id_token_email: ' ', token: { id_token: token } }));
+    assert.equal(fallback.email, 'first.last+tag@example.com');
+    assert.equal(fallback.emailSource, 'unverified-jwt');
+    const explicit = extract(JSON.stringify({ id_token_email: 'saved@example.com', id_token: token }));
+    assert.equal(explicit.email, 'saved@example.com');
+    assert.equal(explicit.emailSource, undefined);
+    assert.equal(extract(JSON.stringify({ id_token_email: 'malformed', id_token: token })).email, '');
+  }
+});
+
+test('dictation cleanup follows the migrated account directory and preserves unrelated files', t => {
+  const root = mkdtempSync(join(tmpdir(), 'agy-dictation-'));
+  t.after(() => rmSync(root, { recursive: true, force: true }));
+  const home = join(root, 'home'), migrated = join(root, 'custom-data');
+  mkdirSync(home);
+  mkdirSync(migrated);
+  symlinkSync(migrated, join(home, '.gemini'), process.platform === 'win32' ? 'junction' : 'dir');
+  const token = join(migrated, 'jetski-standalone-oauth-token');
+  writeFileSync(token, 'fixture');
+  const other = join(migrated, 'other');
+  writeFileSync(other, 'keep');
+  clearStandaloneDictationToken(home);
+  clearStandaloneDictationToken(home);
+  assert.deepEqual(readdirSync(migrated), ['other']);
+  assert.equal(readFileSync(other, 'utf8'), 'keep');
 });

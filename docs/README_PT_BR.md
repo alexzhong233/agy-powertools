@@ -224,6 +224,40 @@ Cada opção entra em vigor imediatamente em **Powertools -> Configurações** e
 
 ## Registro de alterações
 
+### v2.20.0-beta.14
+
+**Padrões e mudanças importantes**
+- `settings` **Relatórios por etapa** (junto com busca paralela e limite de contexto) agora vêm desativados por padrão em novas instalações e redefinições, preservando as configurações salvas de usuários existentes. Removido o arquivo legado `rules/AGENTS.md` e sua opção.
+
+**Compatibilidade e correções**
+- `i18n` Tradução em 13 idiomas para novas configurações e dicas do Antigravity v2.37 e v2.38 (#349, PR #350, #365), correção de placeholders `<input>` / `<textarea>` (#384) e eliminação de travamentos em Configurações.
+- `composer` Unificação do roteamento de arquivos >20 MB e escopos OAuth de ditado (PR #343), restauração da linha de status em linha, alinhamento de ícones da barra lateral (PR #376) e melhorias na previsão de intenção e níveis GPT / Gemini 4 `xhigh` (#374, #358, PR #357, #359).
+- `lifecycle` Suporte a links simbólicos `.gemini` e `antigravity` com backup/reversão `EXDEV` (#336, PR #353) e documentação de remoção do iniciador macOS (#378).
+- `accounts` Fallback de e-mail JWT e recuperação manual em 13 idiomas na tela de login (#367, PR #368); correção de TPS e contexto em SSH (#373).
+- `ui` Botões de redefinição por seção, filtro dinâmico de preços por modelos ativos sem alternador promocional expirado, remoção do anel azul duplo nas buscas, ocultação de subagentes não atribuídos concluídos, copiar caminho da conversa (#361) e exportar em Markdown (#282, PR #363).
+
+**Recursos Beta**
+- `subagents` Backend local **Claude Code CLI** para subagentes externos (PR #372).
+- `git` Barra Git nativa opcional acima do editor (PR #380, desativada por padrão) com abertura da pasta, busca de branches, caminhos de worktrees em uso e `git switch` seguro.
+- `usage` Fontes extras de uso com T3 Code Antigravity ACP (PR #335, desativado por padrão), instantâneos offline locais de cota, notas de conta e curva de consumo (#375).
+- `plugins` Diretório **Plugins para Powertools** com `agy-supplier-models` (@holoiallo) e `agy-colab-panel` (@cyscjl).
+
+### v2.20.0-beta.13
+
+**Compatibilidade e correções**
+- `sidebar` Detectar o contêiner de `group/plugin-row` no Antigravity v2.38.0 para manter a entrada do Powertools e o grupo Em execução empilhados verticalmente (#338, #341, #360, PR #340 e #355).
+- `sidecar` Adicionar um botão na interface do Sidecar para desbloquear o reinício quando o Powertools estiver pausado (#351). Encerrar Sidecars reiniciados durante a instalação e fixar o instantâneo do pacote nativo usado na inicialização.
+- `accounts` Mover `Marshal.Copy` para a classe auxiliar C# `AgyWinCred` ao adicionar contas no Windows com Electron Node (#369).
+- `composer` Corrigir a sobreposição da previsão de intenção e liberar `Tab` (#366), impedir edições no próprio local durante o processamento e restaurar o campo de texto (#326), corrigir o encolhimento horizontal do halo SVG (PR #330) e restaurar o destaque interno superior dos balões coloridos do usuário (PR #328).
+- `ui` Ler todo o `transcript_full.jsonl` em chamadas de ferramentas truncadas (#325), aceitar metadados do atualizador do GitLens (PR #339), alinhar a coluna de horário de `164px` nos Eventos de solicitação (PR #347) e estabilizar `useScopedData` e `capabilities().models` para corrigir a renderização infinita.
+
+**Recursos beta e desempenho**
+- `sync` Reforçar a fase 1 da sincronização WebDAV de configurações não sigilosas via `http://` e `https://`, com armazenamento assíncrono de chaves via DPAPI do Windows e controles nativos de Configurações (separado do PR #331).
+- `models` Unificar o seletor de várias colunas `UnifiedModelPicker` no plano B, com um único modelo padrão global e seletores integrados a cada recurso.
+- `usage` A opção `includeSafetyMonitor`, desativada por padrão, inclui as verificações `sir_flash_lite` e `severe_internal_risks_agy` no Uso e nos Eventos de solicitação (#332).
+- `ui` Adicionar um prompt personalizado para títulos da barra lateral e corrigir condições de corrida ao renomear manualmente (PR #329). Traduzir a saudação e as sugestões da tela inicial para 13 idiomas, preservando nomes de usuário `zh-TW` (PR #333).
+- `perf` Acelerar o painel, a filtragem cruzada da Visão geral e a busca de Eventos de solicitação, eliminar duplicatas em lotes de mutações de i18n, agrupar leituras e gravações da barra lateral e armazenar em cache instantâneos dos arquivos de sessão.
+
 ### v2.20.0-beta.12
 
 **Melhorias de uso e correções**

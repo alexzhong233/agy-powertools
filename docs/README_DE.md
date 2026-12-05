@@ -224,6 +224,40 @@ Alle Einstellungen greifen sofort unter **Powertools -> Einstellungen** und werd
 
 ## Changelog
 
+### v2.20.0-beta.14
+
+**Standardwerte und wichtige Änderungen**
+- `settings` **Phasenberichte** (sowie parallele Suchregeln und Kontextlimit-Überschreibung) sind bei Neuinstallationen und Zurücksetzungen nun standardmäßig deaktiviert; bestehende gespeicherte Einstellungen bleiben unverändert. Das alte eingebundene `rules/AGENTS.md` und der Schalter wurden entfernt.
+
+**Kompatibilität und Fehlerbehebungen**
+- `i18n` 13-sprachige Abdeckung für neue Einstellungen, Kontextmenüs und Tooltips in Antigravity v2.37 und v2.38 (#349, PR #350, #365), Korrektur von `<input>` / `<textarea>`-Platzhaltern (#384) und Beseitigung von Verzögerungen in den Einstellungen.
+- `composer` Einheitliches Routing großer Dateien (>20 MB) und Diktat-OAuth-Scopes (PR #343), Wiederherstellung der einzeiligen Fußzeile, Ausrichtung der Seitenleisten-Symbole (PR #376) sowie Verbesserungen für Intent-Vorhersage und GPT / Gemini 4 `xhigh`-Stufen (#374, #358, PR #357, #359).
+- `lifecycle` Unterstützung für Symlinks bei `.gemini` und `antigravity` samt `EXDEV`-sicherem Backup und Rollback (#336, PR #353) sowie Hinweise zum Entfernen des macOS-Startsymbols (#378).
+- `accounts` JWT-E-Mail-Fallback und 13-sprachige manuelle Wiederherstellung im Login (#367, PR #368) sowie Korrektur von SSH-TPS/Kontext-Telemetrie und schmalem Composer-Umbruch (#373).
+- `ui` Abschnitts-Reset-Schaltflächen, dynamische Preistabelle nach Live-Modellen ohne abgelaufene Rabatt-Umschalter, Bereinigung doppelter blauer Fokusrahmen in Suchfeldern, Ausblenden abgeschlossener nicht zugeordneter Subagents sowie Dateipfad kopieren (#361) und Markdown-Export (#282, PR #363).
+
+**Beta-Funktionen**
+- `subagents` Lokales **Claude Code CLI**-Backend für externe Subagents (PR #372).
+- `git` Optionale native Composer-Git-Leiste (PR #380, standardmäßig aus) mit Ordner-Klick, durchsuchbarer Branch-Auswahl, Worktree-Belegungspfaden und sicherem `git switch`.
+- `usage` Einheitliche externe Nutzungsquellen mit T3 Code Antigravity ACP (PR #335, standardmäßig aus) sowie lokale Offline-Kontingentschnappschüsse, Kontonotizen und Verbrauchskurven (#375).
+- `plugins` Kuratiertes Verzeichnis **Plugins für Powertools** mit `agy-supplier-models` (@holoiallo) und `agy-colab-panel` (@cyscjl).
+
+### v2.20.0-beta.13
+
+**Kompatibilität und Fehlerbehebungen**
+- `sidebar` Die umschlossene `group/plugin-row` in Antigravity v2.38.0 erkennen, damit der Powertools-Navigationseintrag und die Gruppe laufender Sitzungen untereinander bleiben (#338, #341, #360, PR #340 und #355).
+- `sidecar` Eine Schaltfläche in der Sidecar-Oberfläche löst die Neustartblockade bei pausierten Powertools (#351). Während der Installation neu gestartete Sidecars werden beendet, und der beim Start verwendete Snapshot des nativen Pakets wird fixiert.
+- `accounts` `Marshal.Copy` beim Hinzufügen eines Windows-Kontos unter Electron Node in die C#-Hilfsklasse `AgyWinCred` verlagern (#369).
+- `composer` Überlappende Absichtsvorschläge beheben und `Tab` freigeben (#366), direkte Bearbeitung während laufender Verarbeitung abfangen und das Eingabefeld wiederherstellen (#326), das horizontale Schrumpfen des SVG-Leuchtrands beheben (PR #330) und die obere innere Hervorhebung getönter Nutzerblasen wiederherstellen (PR #328).
+- `ui` Bei abgeschnittenen Werkzeugaufrufen die vollständige `transcript_full.jsonl` lesen (#325), Metadaten des GitLens-Updaters tolerieren (PR #339), die `164px` breite Zeitspalte der Anfrageereignisse ausrichten (PR #347) und endloses Rendern durch stabiles `useScopedData` und `capabilities().models` beheben.
+
+**Beta-Funktionen und Leistung**
+- `sync` Phase 1 der WebDAV-Synchronisierung für nicht vertrauliche Einstellungen über `http://` und `https://` absichern, mit asynchronem Windows-DPAPI-Schlüsselspeicher und nativen Einstellungsoptionen (aus PR #331 ausgegliedert).
+- `models` Den mehrspaltigen `UnifiedModelPicker` nach Plan B vereinheitlichen, mit einem globalen Standardmodell und integrierter Auswahl pro Funktion.
+- `usage` Über die standardmäßig deaktivierte Option `includeSafetyMonitor` die Sicherheitsprüfungen `sir_flash_lite` und `severe_internal_risks_agy` in Nutzung und Anfrageereignissen anzeigen (#332).
+- `ui` Einen benutzerdefinierten Prompt für Seitenleistentitel hinzufügen und Konflikte beim manuellen Umbenennen beheben (PR #329). Begrüßung und Vorschläge der Startseite in 13 Sprachen anbieten und `zh-TW`-Benutzernamen beibehalten (PR #333).
+- `perf` Dashboard, Kreuzfilter in der Übersicht und Suche in Anfrageereignissen beschleunigen, i18n-Änderungsbatches deduplizieren, Lese- und Schreibvorgänge der Seitenleiste bündeln und Snapshots der Sitzungsdateien zwischenspeichern.
+
 ### v2.20.0-beta.12
 
 **Bedienungsverbesserungen und Fehlerbehebungen**

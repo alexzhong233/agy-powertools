@@ -495,6 +495,7 @@ test('Powertools sidebar entry and running group mount into sidebar-navigation-i
   };
   const pluginRow = {
     id: 'plugin-row',
+    className: 'relative flex items-center',
     isConnected: true,
     parentElement: navContainer,
     nextSibling: null,
@@ -513,6 +514,7 @@ test('Powertools sidebar entry and running group mount into sidebar-navigation-i
   const newChat = { id: 'new-chat', isConnected: true, parentElement: navContainer, nextSibling: null };
   children.push(newChat);
   syncSiblings(children);
+  let navIdentified = true;
   let custLink = null;
   let observerCb = null;
   let scheduled = null;
@@ -532,7 +534,7 @@ test('Powertools sidebar entry and running group mount into sidebar-navigation-i
   });
   p.document.querySelector = sel => {
     if (sel === 'a[href="/customizations"]') return custLink;
-    if (sel === '[data-testid="sidebar-navigation-items"]') return navContainer;
+    if (sel === '[data-testid="sidebar-navigation-items"]' && navIdentified) return navContainer;
     return null;
   };
   p.context.__agyInitialSettings = { enabled: true, sidebarRunningGroup: true };
@@ -548,7 +550,7 @@ test('Powertools sidebar entry and running group mount into sidebar-navigation-i
     isConnected: true,
     parentElement: pluginRow,
     nextSibling: null,
-    closest(sel) { return sel === '[data-testid="sidebar-navigation-items"]' ? navContainer : null; }
+    closest(sel) { return sel === '[data-testid="sidebar-navigation-items"]' && navIdentified ? navContainer : null; }
   };
   const trailingAction = { id: 'plugin-extra-btn', isConnected: true, parentElement: pluginRow, nextSibling: null };
   rowChildren.push(custLink, trailingAction);
@@ -566,10 +568,12 @@ test('Powertools sidebar entry and running group mount into sidebar-navigation-i
     ['new-chat', 'plugin-row', 'management', 'sidebar-running-group']
   );
 
+  navIdentified = false;
   const stableInserts = insertCount;
   observerCb?.([{ target: { closest: () => null } }]);
   scheduled?.();
   assert.equal(insertCount, stableInserts);
+  assert.equal(rowInsertCount, 0);
 
   p.context.__agyPowertools.dispose();
   assert.equal(children.find(c => c.dataset?.agyPowertoolsRoot === 'management')?.isConnected, false);
@@ -1357,6 +1361,10 @@ test('userBubbleStrength updates CSS variables and readable foreground contrast,
   assert.equal(styleProps.get('--agy-bubble-bg'), '100%');
   assert.equal(styleProps.get('--agy-bubble-border'), '100%');
   assert.equal(styleProps.get('--agy-bubble-fg'), '#ffffff');
+  assert.equal(p.document.documentElement.hasAttribute('data-agy-user-bubble'), true);
+  assert.ok(p.nodes.some(node => String(node?.textContent || '').includes(
+    'html[data-agy-user-bubble] body[data-agy-theme] [data-testid="user-input-step"] [data-testid="user-message-bubble"]{box-shadow:var(--glass-shadow,none)!important}'
+  )));
   assert.equal(p.document.documentElement.hasAttribute('data-agy-bubble-fg'), true);
 
   // Verify Issue #29 in-place merge without duplicate row or middle dots
@@ -1386,6 +1394,7 @@ test('userBubbleStrength updates CSS variables and readable foreground contrast,
   assert.equal(mainSpan.textContent, 'Worked for 8m 28s');
   assert.equal(updSpan.textContent, '\u00b7 4 updates');
   assert.equal(attrs.has('data-tooltip-id'), false);
+  assert.equal(p.document.documentElement.hasAttribute('data-agy-user-bubble'), false);
   assert.equal(styleProps.has('--agy-bubble-bg'), false);
   assert.equal(styleProps.has('--agy-bubble-fg'), false);
 });
@@ -1583,6 +1592,7 @@ test('composerWorkingBeam cross-fades with ComposerQuotaHalo when active and sta
   assert.ok(idleBeam);
   assert.equal(idleBeam.props['data-active'], 'false');
   assert.equal(idleBeam.props['data-palette'], 'aurora');
+  assert.equal(idleQuota.props.preserveAspectRatio, 'none');
 
   // 2. Preview toggle forces beam active and completely hides quota halo even while idle
   assert.equal(source.includes('.agy-quota-halo-svg[data-dimmed=true]{opacity:0}'), true);
@@ -3353,7 +3363,7 @@ test('management Page scrolls within its tab viewport, keeps its header fixed, a
   panels.dispose();
 });
 
-test('state polling passes knownRev and short-circuits unchanged replies, conversation switch avoids .pt-outline flash, and running turn cancels stranded inline edit (Issues #62, #74, #70)', async () => {
+test('state polling passes knownRev and short-circuits unchanged replies, conversation switch avoids .pt-outline flash, and running turn preserves the open inline edit (Issues #62, #74, #326)', async () => {
   const p = page(true);
   p.context.location.pathname = '/c/conv-a';
   const intervals = [];
@@ -3467,14 +3477,13 @@ test('state polling passes knownRev and short-circuits unchanged replies, conver
   assert.equal(resetReqs.length, 1);
   assert.equal(capturedEnv.options().language, 'en');
 
-  // 2. Issue #70: when conv-a enters running state while an unsubmitted pendingEdit is open,
-  // cancelEdit restores composer home AND preserves pre-edit draft/attachments (restoreDraft: true)
+  // A running turn leaves the edit intact so its submit handler can give feedback.
   execState = { conversationId: 'conv-a', status: 2 };
   fakeNow += 7000;
   mainPoll.fn();
   await new Promise(r => setImmediate(r));
-  assert.equal(cancelEditOpts.length, 1);
-  assert.deepEqual(JSON.parse(JSON.stringify(cancelEditOpts[0])), { restoreDraft: true });
+  assert.equal(cancelEditOpts.length, 0);
+  assert.equal(pendingEditObj.cascadeId, 'conv-a');
 
   // 3. Issue #74: switching from conv-a -> conv-b suppresses fallback .pt-outline during the 220ms grace window;
   // when native conversation-navigator mounts within that window, fallback outline is never mounted!
@@ -3493,6 +3502,39 @@ test('state polling passes knownRev and short-circuits unchanged replies, conver
   const mountDebounce = timeouts.at(-1);
   if (mountDebounce && !mountDebounce.cleared) mountDebounce.fn();
   assert.equal(outlineRenders, rendersBeforeSwitch, 'native conversation-navigator appeared so fallback outline must stay unmounted');
+
+  // Switching back while approval is pending defers the edit until the target is idle.
+  const adapter = p.context.__agyNativeAdapter;
+  const user = { isConnected: true, querySelector: () => null, closest: () => ({ querySelector: () => ({}) }) };
+  const resumeCalls = [];
+  pendingEditObj = null;
+  p.context.HU = metadata => metadata.index;
+  p.document.querySelectorAll = sel => sel === '[data-testid="user-input-step"]' ? [user] : [];
+  adapter.userMessage = () => ({ cascadeId: 'conv-a', metadata: { index: 7 } });
+  adapter.getSuspendedEdit = id => id === 'conv-a' && !resumeCalls.length ? { stepIndex: 7 } : null;
+  adapter.isMessageEditBusy = id => id === execState.conversationId && execState.status === 4;
+  adapter.resumeEdit = element => { resumeCalls.push(element); };
+  p.context.location.pathname = '/c/conv-a';
+  execState = { conversationId: 'conv-a', status: 4 };
+  const flushMount = () => {
+    for (const timer of timeouts.filter(timer => timer.ms <= 80 && !timer.cleared)) {
+      timer.cleared = true;
+      timer.fn();
+    }
+  };
+  const timerIndex = timeouts.length;
+  mainPoll.fn();
+  await new Promise(r => setImmediate(r));
+  flushMount();
+  assert.equal(timeouts.slice(timerIndex).some(timer => timer.ms === 40), false);
+  execState = { conversationId: 'conv-a', status: 1 };
+  mainPoll.fn();
+  flushMount();
+  const resumeTimer = timeouts.slice(timerIndex).find(timer => timer.ms === 40 && !timer.cleared);
+  assert.ok(resumeTimer);
+  resumeTimer.fn();
+  assert.deepEqual(resumeCalls, [user]);
+  await new Promise(r => setImmediate(r));
 
   p.context.__agyPowertools.dispose();
 });
@@ -5935,22 +5977,26 @@ test('Issues #115/#116: muted & icon-only composer indicators (main + subagent),
     ...extra
   });
 
+  const sidebarFooter = makeBox({});
   const mainCard = makeBox({ cid: 'conv-115-116' });
+  const mainFooter = makeBox({});
   const flexRow = makeBox({});
+  mainCard.insertBefore(mainFooter);
+  mainFooter.insertBefore(flexRow);
   const model = makeBox({
     textContent: 'Gemini 4 Carbon',
     parentElement: flexRow,
-    closest: sel => sel === '.surface-composer-card' ? mainCard : null
+    closest: sel => sel === '.surface-composer-card' ? mainCard : sel === '.agy-composer-footer' ? mainFooter : null
   });
   mainCard.querySelector = sel => sel === '[data-testid="model-selector-trigger"]' ? model : null;
 
-  const subLeftRow = makeBox({});
+  const subFooter = makeBox({});
   const subCard = makeBox({
     cid: 'sub-115',
-    querySelector: sel => sel.includes('agy-composer-footer') ? subLeftRow : null
+    querySelector: sel => sel.includes('.agy-composer-footer') ? subFooter : null
   });
+  subCard.insertBefore(subFooter);
 
-  const sidebarFooter = makeBox({});
   const settingsBtn = makeBox({ parentElement: sidebarFooter });
   sidebarFooter.children.push(settingsBtn);
   sidebarFooter.firstChild = settingsBtn;
@@ -6151,6 +6197,12 @@ test('Issues #115/#116: muted & icon-only composer indicators (main + subagent),
   let mainTree = renderTree(renderedByKind.get('ring'));
   let subTree = renderTree(renderedByKind.get('subagent-composer'));
   let haloTree = renderTree(renderedByKind.get('quota-halo'));
+  assert.equal(flexRow.children.includes(rootMounts.get('ring')), true, 'main telemetry indicators stay inline inside .agy-composer-footer flex row');
+  assert.equal(subFooter.children.includes(rootMounts.get('subagent-composer')), true, 'subagent telemetry indicators stay inline inside subagent footer');
+  assert.match(collectText(findById(mainTree, 'agy-context-ring-trigger')), /88%/);
+  assert.match(collectText(findById(mainTree, 'agy-speed-stats-trigger')), /78 tok\/s/);
+  assert.match(collectText(findById(subTree, 'agy-subagent-context-ring-trigger')), /96%/);
+  assert.match(collectText(findById(subTree, 'agy-subagent-speed-stats-trigger')), /84 tok\/s/);
   assert.equal(findById(mainTree, 'agy-context-ring-trigger').props.style.color, 'var(--warning)');
   assert.equal(findById(mainTree, 'agy-speed-stats-trigger').props.style.color, 'var(--success)');
   const quotaTrigger = findById(mainTree, 'agy-composer-quota-trigger');
@@ -6323,7 +6375,9 @@ test('Issues #115/#116: muted & icon-only composer indicators (main + subagent),
 
   // 3. Responsive @container input-footer CSS rules & OBSERVER_IGNORE_SELECTOR cover unified quota trigger/popover, and NativeEntry has no useRevision() (Issue #89)
   assert.match(source, /@container input-footer \(max-width: 500px\)[\s\S]*agy-composer-quota-trigger/);
-  assert.match(source, /@container input-footer \(max-width: 240px\)[\s\S]*agy-composer-quota-trigger/);
+  assert.match(densityCss, /\.agy-composer-footer:has\(\[data-agy-powertools-root="ring"\],\[data-agy-powertools-root="subagent-composer"\]\) > :first-child\{overflow:hidden\}/);
+  assert.match(densityCss, /@container input-footer \(max-width: 500px\)[\s\S]*agy-speed-stats-trigger.*\.agy-composer-label\{display:none\}/);
+  assert.match(densityCss, /@container input-footer \(max-width: 240px\)/);
   assert.match(source, /OBSERVER_IGNORE_SELECTOR[\s\S]*agy-composer-quota-popover/);
   const nativeEntrySrc = source.slice(source.indexOf('function NativeEntry('), source.indexOf('function ToolDetails('));
   assert.equal(nativeEntrySrc.includes('useRevision'), false, 'NativeEntry must not call useRevision() to preserve Issue #89 IME guard');
@@ -6947,7 +7001,7 @@ test('Issue #114: Settings panel places pinOverview below keepOverviewOpen under
 });
 
 test('Beta AI backend RPCs: zero-byte injection when off, lazy beta.ensureLoaded, local provider CRUD, streaming delta throttle, abort on disconnect, and cache auto-purge', async () => {
-  const { mkdtempSync, writeFileSync, rmSync } = await import('node:fs');
+  const { mkdtempSync, mkdirSync, writeFileSync, rmSync } = await import('node:fs');
   const { tmpdir } = await import('node:os');
   const { join } = await import('node:path');
   const { nativeSource, startNativeIntegration } = await import('../lib/native-host.mjs');
@@ -6994,12 +7048,14 @@ test('Beta AI backend RPCs: zero-byte injection when off, lazy beta.ensureLoaded
   let clearPredictCount = 0;
   let lastPredictCall = null;
   let lastPredictSignal = null;
+  const predictionStarted = Promise.withResolvers();
   const mockPredictor = {
     clear() { clearPredictCount++; },
     async predict(args) {
       lastPredictCall = args;
       lastPredictSignal = args.signal;
       if (args.turnId === 'HOLD_DISCONNECT') {
+        predictionStarted.resolve();
         return await new Promise(resolve => {
           args.signal?.addEventListener('abort', () => resolve({ ok: false, aborted: true, suggestion: '', error: 'Request aborted' }), { once: true });
         });
@@ -7035,6 +7091,7 @@ test('Beta AI backend RPCs: zero-byte injection when off, lazy beta.ensureLoaded
       discover: async () => [],
       translator: mockTranslator,
       intentPredictor: mockPredictor,
+      env: { ...process.env, ANTIGRAVITY_APP_DATA_DIR: dataDir },
       aiProvider: mockAi,
       connect: async () => ({
         socket: {
@@ -7175,13 +7232,38 @@ test('Beta AI backend RPCs: zero-byte injection when off, lazy beta.ensureLoaded
     assert.equal(lastPredictCall.aiConfig.model, 'gpt-4o-mini');
     assert.equal(lastPredictCall.aiConfig.apiKey, secret);
 
+    assert.deepEqual(lastPredictCall.turns, [{ user: 'fix bug', assistant: 'Fixed.' }]);
+    const logs = join(dataDir, 'brain', 'ctail', '.system_generated', 'logs');
+    mkdirSync(logs, { recursive: true });
+    writeFileSync(join(logs, 'transcript.jsonl'), [
+      { step_index: 1, type: 'USER_INPUT', content: 'Earlier prompt' },
+      { step_index: 2, type: 'PLANNER_RESPONSE', content: 'Earlier reply' },
+      { step_index: 3, type: 'USER_INPUT', content: 'Latest prompt' },
+      { step_index: 4, type: 'PLANNER_RESPONSE', content: 'Latest reply' }
+    ].map(step => JSON.stringify(step)).join('\n'));
+    const tailPred = await rpc('beta.predictIntent', {
+      conversationId: 'ctail', turnId: 't-tail', turns: [{ user: 'Earlier prompt', assistant: 'Earlier reply', stepIndex: 1 }]
+    });
+    assert.equal(tailPred.ok, true);
+    assert.deepEqual(lastPredictCall.turns.at(-1), { user: 'Latest prompt', assistant: 'Latest reply', stepIndex: 3 });
+
+    const earlyId = seq++;
+    const earlyPromise = receiveEvent({
+      method: 'Runtime.bindingCalled',
+      params: { name: '__agyPowertoolsHost', executionContextId: 99, payload: JSON.stringify({ id: earlyId, method: 'beta.predictIntent', reqId: 'p-early', conversationId: 'c1', turnId: 'ABORT_DURING_TAIL' }) }
+    });
+    assert.equal((await rpc('beta.abortPredict', { reqId: 'p-early' })).aborted, true);
+    await earlyPromise;
+    assert.equal(replies.get(earlyId).aborted, true);
+    assert.equal(lastPredictCall.turnId, 't-tail');
+
     // Disconnect aborts in-flight predict request cleanly
     const discId = seq++;
     const discPromise = receiveEvent({
       method: 'Runtime.bindingCalled',
       params: { name: '__agyPowertoolsHost', executionContextId: 99, payload: JSON.stringify({ id: discId, method: 'beta.predictIntent', reqId: 'p-disc', conversationId: 'c1', turnId: 'HOLD_DISCONNECT', turns: [{ user: 'a', assistant: 'b' }] }) }
     });
-    await new Promise(r => setImmediate(r));
+    assert.equal(await Promise.race([predictionStarted.promise.then(() => true), discPromise.then(() => false)]), true);
     assert.equal(lastPredictSignal.aborted, false);
     for (const fn of [...closeListeners]) fn();
     await discPromise;
@@ -7390,6 +7472,8 @@ test('Settings Advanced 6th category tab renders inline Beta tags, dropdowns, cu
   const changes = [];
   const rpcLog = [];
   let savedProviders = [];
+  let activeTitleConversation = '';
+  let titlePromptSaveFails = true;
   let opts = {
     enabled: true,
     language: 'zh-CN',
@@ -7401,8 +7485,7 @@ test('Settings Advanced 6th category tab renders inline Beta tags, dropdowns, cu
     betaComposerPredict: false,
     betaAiModel: '',
     betaAiTranslateModel: '',
-    betaAiPredictModel: '',
-    bundledRules: true
+    betaAiPredictModel: ''
   };
   const React = {
     createElement: (type, props, ...children) => ({ type, props: props || {}, children: children.flat() }),
@@ -7483,6 +7566,16 @@ test('Settings Advanced 6th category tab renders inline Beta tags, dropdowns, cu
     updateNotice: () => null,
     macDirectLauncher: () => null,
     change: async patch => { changes.push(patch); opts = { ...opts, ...patch }; },
+    currentConversationId: () => activeTitleConversation,
+    saveSidebarTitlePrompt: async prompt => {
+      rpcLog.push(['saveTitlePrompt', prompt]);
+      if (titlePromptSaveFails) throw new Error('disk write failed');
+      opts = { ...opts, betaSidebarTitlePrompt: prompt };
+    },
+    retitleConversation: async id => {
+      rpcLog.push(['retitle', id]);
+      return { ok: true, title: 'Updated title' };
+    },
     betaProvidersList: async () => {
       rpcLog.push(['providersList']);
       return { ok: true, providers: savedProviders };
@@ -7567,7 +7660,7 @@ test('Settings Advanced 6th category tab renders inline Beta tags, dropdowns, cu
   const collectBetaSectionHeadings = root => findAll(root, n => (n.type === 'section' && typeof n.props?.title === 'string') || (n.type === 'h2' && n.props?.className === 'pt-section-title'))
     .map(n => (n.type === 'section' ? n.props.title : collectText(n)).trim());
   const zhHeadings = collectBetaSectionHeadings(tree);
-  assert.deepEqual(zhHeadings, ['翻译', '辅助与代理', '自定义供应商', '模型分配', '关于']);
+  assert.deepEqual(zhHeadings, ['翻译', '辅助与代理', '自定义供应商', '插件的插件', '关于']);
   assert.equal(new Set(zhHeadings).size, zhHeadings.length, 'Beta tab must not have duplicate section headings');
   const betaVpSections = findAll(tree, n => n.type === 'section' && typeof n.props?.title === 'string');
   const translateSec = betaVpSections.find(n => n.props.title === '翻译');
@@ -7600,7 +7693,7 @@ test('Settings Advanced 6th category tab renders inline Beta tags, dropdowns, cu
   tree = renderTree(React.createElement(panels.Settings));
   const assistSecExpanded = findAll(tree, n => n.type === 'section' && n.props?.title === '辅助与代理')[0];
   assert.ok(findById(assistSecExpanded, 'agy-setting-row-externalSubagentsOptions'));
-  assert.deepEqual(collectBetaSectionHeadings(tree), ['翻译', '辅助与代理', '自定义供应商', '模型分配', '关于']);
+  assert.deepEqual(collectBetaSectionHeadings(tree), ['翻译', '辅助与代理', '自定义供应商', '插件的插件', '关于']);
   findById(tree, 'agy-setting-externalSubagents').props.onCheckedChange(false);
   await new Promise(r => setImmediate(r));
   tree = renderTree(React.createElement(panels.Settings));
@@ -7608,10 +7701,10 @@ test('Settings Advanced 6th category tab renders inline Beta tags, dropdowns, cu
   // Verify English & zh-TW group headings have no duplicates either
   opts = { ...opts, language: 'en' };
   const enTree = renderTree(React.createElement(panels.Settings));
-  assert.deepEqual(collectBetaSectionHeadings(enTree).slice(0, 4), ['Translation', 'Assistance & agents', 'Custom providers', 'Model selection']);
+  assert.deepEqual(collectBetaSectionHeadings(enTree).slice(0, 5), ['Translation', 'Assistance & agents', 'Custom providers', 'Plugins for Powertools', 'About']);
   opts = { ...opts, language: 'zh-TW' };
   const twTree = renderTree(React.createElement(panels.Settings));
-  assert.deepEqual(collectBetaSectionHeadings(twTree).slice(0, 4), ['翻譯', '輔助與代理', '自訂供應商', '模型分配']);
+  assert.deepEqual(collectBetaSectionHeadings(twTree).slice(0, 5), ['翻譯', '輔助與代理', '自訂供應商', '外掛的外掛', '關於']);
   opts = { ...opts, language: 'zh-CN' };
   tree = renderTree(React.createElement(panels.Settings));
 
@@ -7643,6 +7736,30 @@ test('Settings Advanced 6th category tab renders inline Beta tags, dropdowns, cu
   tree = renderTree(React.createElement(panels.Settings));
   assert.equal(opts.betaTranslateTargetLang, '');
   assert.match(collectText(findById(tree, 'agy-beta-target-lang-select')), /跟随界面语言/);
+  assert.equal(findById(tree, 'agy-beta-title-prompt-section'), null);
+  const beforePromptEditor = opts;
+  opts = { ...opts, betaThinkingEngine: 'ai', betaAiModel: 'provider::gpt-5-mini' };
+  tree = renderTree(React.createElement(panels.Settings));
+  assert.equal(findById(tree, 'agy-beta-title-retitle-now').props.disabled, true);
+  activeTitleConversation = 'active-title-id';
+  findById(tree, 'agy-beta-title-prompt-input').props.onChange({ target: { value: 'Use an action verb' } });
+  tree = renderTree(React.createElement(panels.Settings));
+  assert.equal(findById(tree, 'agy-beta-title-retitle-now').props.disabled, false);
+  await findById(tree, 'agy-beta-title-prompt-save').props.onClick();
+  tree = renderTree(React.createElement(panels.Settings));
+  assert.equal(findById(tree, 'agy-beta-title-prompt-feedback').props.role, 'alert');
+  assert.match(collectText(findById(tree, 'agy-beta-title-prompt-feedback')), /无法保存标题提示词/);
+  await findById(tree, 'agy-beta-title-retitle-now').props.onClick();
+  tree = renderTree(React.createElement(panels.Settings));
+  assert.equal(findById(tree, 'agy-beta-title-prompt-feedback').props.role, 'alert');
+  assert.equal(findById(tree, 'agy-beta-title-prompt-input').props.value, 'Use an action verb');
+  assert.equal(rpcLog.some(([op]) => op === 'retitle'), false);
+  titlePromptSaveFails = false;
+  await findById(tree, 'agy-beta-title-retitle-now').props.onClick();
+  tree = renderTree(React.createElement(panels.Settings));
+  assert.deepEqual(rpcLog.slice(-2), [['saveTitlePrompt', 'Use an action verb'], ['retitle', 'active-title-id']]);
+  assert.equal(findById(tree, 'agy-beta-title-prompt-feedback').props.role, 'status');
+  opts = beforePromptEditor;
   findById(tree, 'agy-setting-betaSidebarTitleTranslate').props.onCheckedChange(false);
   await new Promise(r => setImmediate(r));
   tree = renderTree(React.createElement(panels.Settings));
@@ -7687,7 +7804,14 @@ test('Settings Advanced 6th category tab renders inline Beta tags, dropdowns, cu
   findById(tree, 'agy-settings-cat-general').props.onClick();
   tree = renderTree(React.createElement(panels.Settings));
   const searchInput = findById(tree, 'agy-settings-search');
+  opts = { ...opts, betaThinkingEngine: 'ai', betaComposerPredict: true, betaPromptEnhance: true };
   for (const [q, expectedId] of [
+    ['翻译模型', 'agy-setting-row-betaAiTranslateModel'],
+    ['默认模型', 'agy-setting-row-betaAiModel'],
+    ['意图预测模型', 'agy-setting-row-betaAiPredictModel'],
+    ['提示词增强模型', 'agy-setting-row-betaAiEnhanceModel'],
+    ['检查模型消耗', 'agy-setting-row-includeSafetyMonitor'],
+    ['Safety-check model usage', 'agy-setting-row-includeSafetyMonitor'],
     ['翻译', 'agy-setting-row-betaThinkingTranslate'],
     ['目标语言', 'agy-setting-row-betaThinkingTranslate'],
     ['target language', 'agy-setting-row-betaSidebarTitleTranslate'],
@@ -7696,8 +7820,6 @@ test('Settings Advanced 6th category tab renders inline Beta tags, dropdowns, cu
     ['ghost', 'agy-setting-row-betaComposerPredict'],
     ['预测', 'agy-setting-row-betaComposerPredict'],
     ['辅助', 'agy-setting-row-betaComposerPredict'],
-    ['内置规则', 'agy-setting-row-bundledRules'],
-    ['AGENTS.md', 'agy-setting-row-bundledRules'],
     ['Assistance', 'agy-setting-row-externalSubagents'],
     ['codex', 'agy-setting-row-externalSubagents'],
     ['anthropic', 'agy-ai-providers-section'],
@@ -7707,14 +7829,7 @@ test('Settings Advanced 6th category tab renders inline Beta tags, dropdowns, cu
     const filtered = renderTree(React.createElement(panels.Settings));
     assert.ok(findById(filtered, expectedId), `Expected query "${q}" to match ${expectedId}`);
   }
-  searchInput.props.onChange({ target: { value: 'AGENTS.md' } });
-  tree = renderTree(React.createElement(panels.Settings));
-  const rules = findById(tree, 'agy-setting-bundledRules');
-  assert.equal(rules.props.checked, true);
-  assert.match(collectText(findById(tree, 'agy-setting-row-bundledRules')), /重启 Antigravity 后打开新会话/);
-  rules.props.onCheckedChange(false);
-  assert.equal(changes.at(-1).bundledRules, false);
-  assert.equal(findById(renderTree(React.createElement(panels.Settings)), 'agy-setting-bundledRules').props.checked, false);
+  assert.equal(findById(renderTree(React.createElement(panels.Settings)), 'agy-setting-bundledRules'), null);
   panels.dispose();
 });
 
@@ -10522,6 +10637,11 @@ test('ComposerWorkingBeam avoids document.body mutations in accent palette and f
   assert.equal(prevented, true);
   assert.equal(rafQueue.size, 0);
   assert.equal(fallbackTriggered, true);
+  refIdx = 0;
+  stateIdx = 0;
+  const fallbackSvg = beamEl.type(beamEl.props);
+  assert.equal(fallbackSvg.type, 'svg');
+  assert.equal(fallbackSvg.props.preserveAspectRatio, 'none');
 
   for (const fn of cleanups) fn();
   p.context.__agyPowertools.dispose();
@@ -11164,10 +11284,13 @@ test('Requests table formats timestamps as 19-char YYYY-MM-DD HH:mm:ss across lo
   assert.match(styles.map(s => s.textContent).join('\n'), /\.pt-requests \.pt-date\{[^}]*overflow:hidden[^}]*text-overflow:ellipsis/);
 
   // 2. Timestamps use a fixed 19-char ISO 8601-based local format (YYYY-MM-DD HH:mm:ss) across locales, including zero-padded midnight
-  const renderTableText = () => collectText(findByTestId(expand({ type: panels.EventTable, props: { dashboard: dashboardData }, children: [] }), 'agy-requests-table'));
+  const renderTable = (errors = false) => findByTestId(expand({ type: panels.EventTable, props: { dashboard: dashboardData, errors }, children: [] }), errors ? 'agy-errors-table' : 'agy-requests-table');
+  for (const errors of [false, true]) {
+    assert.equal(renderTable(errors).children.find(child => child?.type === 'colgroup').children[0].props.style.width, 164);
+  }
   for (const language of ['ko', 'en']) {
     opts = { enabled: true, language };
-    const text = renderTableText();
+    const text = collectText(renderTable());
     assert.ok(text.includes('2026-11-30 12:54:36'));
     assert.ok(text.includes('2026-01-05 00:05:09'));
     assert.doesNotMatch(text, /\d+시 \d+분 \d+초/);
@@ -12043,6 +12166,7 @@ test('native-client and native-ui wire manual OAuth authorization code fallback 
   const sessionListeners = [];
   const authCalls = [];
   let resolveRedirectLogin = null;
+  let redirectOptions;
   let supportAuthCode = false;
 
   const authSvc = {
@@ -12051,7 +12175,8 @@ test('native-client and native-ui wire manual OAuth authorization code fallback 
       sessionListeners.push(cb);
       return { dispose() { const i = sessionListeners.indexOf(cb); if (i >= 0) sessionListeners.splice(i, 1); } };
     },
-    loginWithRedirect: () => {
+    loginWithRedirect: options => {
+      redirectOptions = JSON.parse(JSON.stringify(options));
       snap = { active: true, authUrl: 'https://accounts.google.com/o/oauth2/v2/auth?redirect_uri=http%3A%2F%2Flocalhost%3A4000%2Fauth%2Fcallback', mode: 'loopback' };
       for (const cb of sessionListeners) cb(snap);
       return new Promise(resolve => { resolveRedirectLogin = resolve; });
@@ -12164,6 +12289,10 @@ test('native-client and native-ui wire manual OAuth authorization code fallback 
   const addPromise = capturedEnv.startAddAccount('WSL2 备用');
   await new Promise(r => setImmediate(r));
   await new Promise(r => setImmediate(r));
+  assert.deepEqual(redirectOptions, {
+    isGcpTos: false, enableBusinessLogin: true,
+    additionalScopes: ['https://www.googleapis.com/auth/aicode']
+  });
   assert.equal(capturedEnv.loginSession().mode, 'loopback');
   assert.equal(capturedEnv.loginSession().canSwitchToAuthCode, true);
   assert.equal(observedSessions.at(-1)?.canSwitchToAuthCode, true);
@@ -15294,7 +15423,7 @@ test('Issue #282 Conversation context menu Markdown export modal: menu entry, op
   p.context.dq = props => ({ type: 'dq', props, children: [] });
   p.context.lHc = () => [
     { id: 'rename', label: 'Rename' },
-    { id: 'copy', label: 'Copy' },
+    { id: 'copy-cascade-id', label: 'Copy Conversation ID' },
     { id: 'split', label: 'Split' },
     { id: 'archive', label: 'Archive' }
   ];
@@ -15348,6 +15477,8 @@ test('Issue #282 Conversation context menu Markdown export modal: menu entry, op
   let envRef = null;
   let exportReplyMode = 'ok';
   const exportRequests = [];
+  const retitleRequests = [];
+  let rejectTitlePromptSave = false;
   p.context.__agyPanels = value => { envRef = value; return { Page: () => null, Sidebar: () => null, dispose() {} }; };
   p.context.__agyPowertoolsHost = raw => {
     const req = JSON.parse(raw);
@@ -15355,10 +15486,19 @@ test('Issue #282 Conversation context menu Markdown export modal: menu entry, op
       if (req.method === 'settings.get') {
         p.context.__agyPowertoolsReceive(req.id, { ...currentSettings });
       } else if (req.method === 'settings.set') {
+        if (rejectTitlePromptSave && Object.hasOwn(req.settings, 'betaSidebarTitlePrompt')) {
+          p.context.__agyPowertoolsReceive(req.id, { error: 'disk write failed' });
+          return;
+        }
         currentSettings = { ...currentSettings, ...req.settings };
         p.context.__agyPowertoolsReceive(req.id, { ...currentSettings });
       } else if (req.method === 'state') {
         p.context.__agyPowertoolsReceive(req.id, JSON.parse(JSON.stringify(sampleState)));
+      } else if (req.method === 'beta.retitleConversation') {
+        retitleRequests.push(req.conversationId);
+        p.context.__agyPowertoolsReceive(req.id, { ok: true, title: 'Updated title' });
+      } else if (req.method === 'session.conversationPath') {
+        p.context.__agyPowertoolsReceive(req.id, { ok: true, path: '/home/test/brain/conv-282/transcript.jsonl' });
       } else if (req.method === 'session.exportMarkdown') {
         exportRequests.push(req);
         if (exportReplyMode === 'empty') {
@@ -15426,8 +15566,13 @@ test('Issue #282 Conversation context menu Markdown export modal: menu entry, op
   const menuItems = p.context.lHc('conv-282', {});
   assert.deepEqual(
     Array.from(menuItems, item => item.id),
-    ['rename', 'copy', 'agy-native-fork', 'agy-native-export-md', 'split', 'archive']
+    ['rename', 'copy-cascade-id', 'agy-copy-conversation-path', 'agy-native-fork', 'agy-native-export-md', 'split', 'archive']
   );
+  const pathItem = menuItems.find(item => item.id === 'agy-copy-conversation-path');
+  assert.equal(pathItem.label, '复制对话路径');
+  assert.equal(pathItem.testId, 'agy-copy-conversation-path-menu-item');
+  await pathItem.onClick();
+  assert.equal(clipboardWrites.shift(), '/home/test/brain/conv-282/transcript.jsonl');
   const exportItem = menuItems.find(item => item.id === 'agy-native-export-md');
   assert.equal(exportItem.label, '导出 Markdown');
   assert.equal(exportItem.testId, 'agy-export-markdown-menu-item');
@@ -15437,7 +15582,7 @@ test('Issue #282 Conversation context menu Markdown export modal: menu entry, op
   const archivedItems = p.context.lHc('conv-282', { isArchived: true });
   assert.deepEqual(
     Array.from(archivedItems, item => item.id),
-    ['rename', 'copy', 'agy-native-export-md', 'split', 'archive']
+    ['rename', 'copy-cascade-id', 'agy-copy-conversation-path', 'agy-native-export-md', 'split', 'archive']
   );
 
   // Still available when responseBranch is off
@@ -15445,8 +15590,24 @@ test('Issue #282 Conversation context menu Markdown export modal: menu entry, op
   await new Promise(r => setImmediate(r));
   assert.deepEqual(
     Array.from(p.context.lHc('conv-282', {}), item => item.id),
-    ['rename', 'copy', 'agy-native-export-md', 'split', 'archive']
+    ['rename', 'copy-cascade-id', 'agy-copy-conversation-path', 'agy-native-export-md', 'split', 'archive']
   );
+
+  const getRetitle = (id, options = {}) => p.context.lHc(id, options).find(item => item.id === 'agy-native-retitle');
+  assert.equal(getRetitle('conv-282'), undefined);
+  await envRef.change({ betaSidebarTitleTranslate: true, betaThinkingEngine: 'ai' });
+  const retitle = getRetitle('another-sidebar-conversation');
+  assert.equal(retitle.testId, 'agy-retitle-conversation-menu-item');
+  assert.equal(retitle.label, '用 AI 重命名');
+  assert.equal(getRetitle('conv-282', { isArchived: true }), undefined);
+  await retitle.onClick();
+  assert.deepEqual(retitleRequests, ['another-sidebar-conversation']);
+  await envRef.change({ betaThinkingEngine: 'free' });
+  assert.equal(getRetitle('conv-282'), undefined);
+  rejectTitlePromptSave = true;
+  await assert.rejects(envRef.saveSidebarTitlePrompt('Use a verb'), /disk write failed/);
+  assert.equal(envRef.options().betaSidebarTitlePrompt, '');
+  assert.deepEqual(retitleRequests, ['another-sidebar-conversation']);
 
   // 3. Clicking context menu entry mounts ExportMarkdownModal with title & both options unchecked by default
   exportItem.onClick();
@@ -16367,4 +16528,48 @@ test('Overview renders the Codex row only with both options and keeps the collap
   assert.ok(codexRow(flatten(panels.OverviewQuota())));
   quota = null;
   assert.equal(panels.OverviewQuota(), null);
+});
+
+
+test('auth route discovers a saved previous account without initiating a switch', async () => {
+  const p = page(true);
+  const requests = [];
+  const account = { id: 'previous', email: 'previous@example.com' };
+  let mounted, panelsEnv;
+  let email = '';
+  p.context.location.pathname = '/onboarding';
+  p.context.__agyInitialSettings = { enabled: true, multiAccount: true };
+  p.context.__agyNativeAdapter.installPage = () => true;
+  p.context.__agyNativeAdapter.wrap = el => el;
+  p.context.__agyNativeAdapter.capabilities = () => ({ email });
+  p.context.React.createElement = (type, props, ...children) => ({ type, props, children });
+  p.context.ReactDOM.createRoot = mount => ({ render(tree) {
+    if (mount.dataset.agyPowertoolsRoot === 'previous-account') mounted = tree;
+  }, unmount() { if (mount.dataset.agyPowertoolsRoot === 'previous-account') mounted = null; } });
+  const Recovery = () => null;
+  p.context.__agyPanels = value => {
+    panelsEnv = value;
+    return { Page: () => null, PreviousAccountRecovery: Recovery, dispose() {} };
+  };
+  p.document.body.insertBefore = child => { child.isConnected = true; child.nextSibling = null; };
+  p.context.__agyPowertoolsHost = raw => {
+    const req = JSON.parse(raw);
+    requests.push(req.method);
+    const result = req.method === 'accounts.previousWorking' ? { account }
+      : req.method === 'accounts.restorePrevious' ? { ok: true } : p.context.__agyInitialSettings;
+    queueMicrotask(() => p.context.__agyPowertoolsReceive(req.id, result));
+  };
+  vm.runInContext(source, p.context);
+  await new Promise(resolve => setImmediate(resolve));
+  assert.equal(mounted?.type, Recovery);
+  assert.equal(mounted.props.account.id, account.id);
+  assert.equal(requests.filter(method => method === 'accounts.previousWorking').length, 1);
+  assert.equal(requests.some(method => ['accounts.switch', 'accounts.restorePrevious'].includes(method)), false);
+  await panelsEnv.switchAccount(account.id, { restorePrevious: true });
+  assert.equal(requests.filter(method => method === 'accounts.restorePrevious').length, 1);
+  assert.equal(requests.includes('accounts.switch'), false);
+  email = account.email;
+  await panelsEnv.change({ language: 'en' });
+  assert.equal(mounted, null);
+  p.context.__agyPowertools.dispose();
 });

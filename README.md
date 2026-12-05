@@ -31,6 +31,9 @@
 >
 > Fork 分支说明：本仓库 [alexzhong233/agy-powertools](https://github.com/alexzhong233/agy-powertools) 基于上游 `beta` 分支跟进维护，额外集成本地 **CodeBuddy CLI** 子智能体后端（含四档权限隔离与工作区写入越界守护），并将应用内自动更新源指向本仓库 GitHub Releases。
 
+> [!IMPORTANT]
+> **更新通知**：新版本起，**阶段汇报**默认关闭（已保存过设置的老用户不受影响）。如需开启或关闭，可随时前往 **Powertools -> 设置 -> 统计与增强 -> 会话增强** 调整。
+
 ---
 
 ## 界面预览
@@ -115,7 +118,7 @@
 - **右侧概览增强与未读提醒**：右侧概览实时解析原生步骤清单，展示 3D 粒子球、20 点阵进度条、可折叠账号额度与单行子智能体统计，支持窄窗口固定图钉；后台对话完成时在窗口标题显示未读计数。
 - **多账号切换与免 TUN 代理（均默认关闭）**：基于 Windows 凭据管理器、macOS 钥匙串或 Linux Secret Service 本地隔离并切换多个 Google 账号（支持耗尽自动切号与手动授权码登录兜底）；独立代理无需全局 TUN，内置一键自动检测、连通性测试与强制 HTTP/1.1。
 - **SSH 远程与 WSL2 支持**：桌面端连 `SSH` 远端窗口时直接读取远端会话与用量统计，不需要在服务器装插件；Windows + WSL2 模式下自动处理跨系统 CDP 连接（兼容 NAT 和 Mirrored）、凭据隔离与重启。
-- **实验性 AI 高级功能（默认关闭）**：在设置页「高级功能」中提供**子智能体 (Powertools)**（通过官方 MCP 将本地代码库任务委派给本机 OpenAI Codex 或自定义供应商模型，支持按当前会话隔离、划词引用追问、原生折叠工具组、四协议 SSE 流式输出、自动上下文压缩、停靠侧栏与全屏工作区及四协议原生联网搜索）、思维过程翻译（内置免登录免费翻译或自定义 AI 模型、双语对照、可选同步翻译步骤摘要）、新会话标题自动翻译、输入框 `Tab` 意图预测、输入框提示词增强（`Alt+Shift+E` 原位改写草稿并支持一键还原），以及兼容 OpenAI / OpenAI Responses / Anthropic / Gemini 四协议（支持直连 `http://` 与 `https://`）的自定义供应商管理。
+- **实验性 AI 高级功能（默认关闭）**：在设置页「高级功能」中提供**子智能体 (Powertools)**（通过官方 MCP 将本地代码库任务委派给本机 OpenAI Codex、本机 Claude Code CLI 或自定义供应商模型，支持按当前会话隔离、划词引用追问、原生折叠工具组、四协议 SSE 流式输出、自动上下文压缩、停靠侧栏与全屏工作区及四协议原生联网搜索）、思维过程翻译（内置免登录免费翻译或自定义 AI 模型、双语对照、可选同步翻译步骤摘要）、新会话标题自动翻译、输入框 `Tab` 意图预测、输入框提示词增强（`Alt+Shift+E` 原位改写草稿并支持一键还原）、兼容 OpenAI / OpenAI Responses / Anthropic / Gemini 四协议（支持直连 `http://` 与 `https://`）的自定义供应商管理，以及**社区伴生插件**目录与本地检测（遵循 `agy-powertools-mods-<slug>` 命名规范，详见 [社区伴生插件开发指南](docs/COMPANION_PLUGINS.md)）。
 
 ---
 
@@ -162,16 +165,9 @@ sh ./install.sh
 
 覆盖安装会保留已有设置，不会强制关闭客户端。完成当前任务后重启 Antigravity，左侧栏出现 **Powertools** 即可使用。macOS 正常打开原版 Antigravity 时若未检测到调试端口，插件会自动带参数重启一次生效（亦可在设置页生成 `~/Applications` 一次直启图标或改为手动重启）。
 
-### 更新与卸载
+`~/Applications/Antigravity (Powertools).app` 是直启启动器，使用 `LSUIElement` 隐藏自身运行时的 Dock 图标。把启动器固定到 Dock 后，启动的原版 `Antigravity.app` 会另占一个运行图标，因为 macOS 按 Bundle ID 关联 Dock 图标，而原版签名应用保留自己的 Bundle ID。可在「设置」的「系统与维护」中选择「删除启动图标」，也可在 Finder 中显示启动器后将其拖到废纸篓。
 
-> [!IMPORTANT]
-> **v2.17.3 及更早版本升级提示**：由于 `v2.18.0+` 新增了顶层 `mcp_config.json`，旧版本内置校验器会拦截应用内热更新。请直接复制下方提示词发给 Agent 执行一次覆盖升级（保留全部设置、账号与聊天记录，详见 [#193](https://github.com/WhiteBr1ck/agy-powertools/issues/193)），`v2.19.1+` 已彻底修复跨版本热更新校验与悬浮弹窗关闭体验：
->
-> ```text
-> 请帮我覆盖升级 Agy Powertools 到最新版本：https://github.com/WhiteBr1ck/agy-powertools 。先阅读 README 和 docs/INSTALL_AGENT.md，使用项目统一安装器覆盖安装，保留已有设置、多账号和聊天记录，不要强制退出当前客户端；安装后核对版本号并提醒我重启。
-> ```
->
-> 如需手动升级，也可运行上方 `install.ps1` / `install.sh` 完成覆盖安装。
+### 更新与卸载
 
 - **应用内更新**：打开 **Powertools -> 设置 -> 关于 -> 检查更新**，点击 **立即更新** 完成 SHA-256 校验与替换，启动失败会自动回滚旧版。
 - **卸载**：运行 `powershell -NoProfile -ExecutionPolicy Bypass -File .\uninstall.ps1`（Windows）或 `sh ./uninstall.sh`（macOS / Linux / WSL2）。末尾加 `--keep-settings` 可保留个人配置。卸载不会影响原有聊天记录、账号和其他插件。
@@ -222,7 +218,7 @@ sh ./install.sh
 | 输入框额度指示器 | 关闭 | 在上下文圆环旁显示当前模型额度，支持 `自动`、`5 小时`、`周限额` 或 `5 小时 + 周限额` 同心双环 |
 | 任务进度 / 概览显示账号额度 | 开启 / 关闭 | 右侧概览显示 3D 粒子球（可单独关闭）、点阵进度条、步骤清单与可折叠账号额度 |
 | 子智能体统计 / 每轮用时 / 底栏统计 | 开启 / 开启 / 关闭 | 展示子智能体用量、已完成回复顶部用时（点击展开工具）及底部单轮统计 |
-| 阶段汇报 / 并行检索与读取 | 开启 / 关闭 | 工作时汇报进展并在完成后折叠；可选引导模型同轮合并搜索和读取文件 |
+| 阶段汇报 / 并行检索与读取 | 关闭 / 关闭 | 工作时汇报进展并在完成后折叠；可选引导模型同轮合并搜索和读取文件 |
 | 主对话思考块默认展开 | 关闭 | 主对话中的思考块在生成期间及完成后保持展开，尊重手动折叠 |
 | MCP 工具卡片完成后自动收起 | 关闭 | 全部原生 MCP 工具卡片完成后自动折叠，不收起运行中、等待审批、出错或手动展开的卡片 |
 | 原生搜索支持全文检索 | 开启 | 在顶部原生搜索弹窗中同步检索对话正文、代码块与终端命令并跳转轮次 |
@@ -279,10 +275,45 @@ sh ./install.sh
 下列扩展由社区作者在独立仓库维护和发布，不包含在 Powertools 官方发行包内。它们通过约定边界（如以 `data-agy-ext-root` 标记自身注入节点）与 Powertools 协同运行；安装方式、兼容范围与问题反馈请以对应仓库说明为准，使用第三方扩展前请自行评估代码与风险。
 
 - **[agy-supplier-models](https://github.com/holoiallo/agy-supplier-models)**（作者 [`@holoiallo`](https://github.com/holoiallo)，[Releases](https://github.com/holoiallo/agy-supplier-models/releases)）：独立安装的伴生插件，复用 Powertools 自定义供应商配置，将第三方模型接入原生模型选择器，用于在主对话中直连、调用工具及与原生模型混用。
+- **[agy-colab-panel](https://github.com/cyscjl/agy-colab-panel)**（作者 [`@cyscjl`](https://github.com/cyscjl)，[Releases](https://github.com/cyscjl/agy-colab-panel/releases)）：独立安装的伴生插件，在原生插件窗口或右侧概览面板查看 Google Colab 剩余 CU 余额、监控实例 RAM/GPU 占用，支持后台保活与排队抢算力。
 
 ---
 
 ## 更新日志
+
+### v2.20.0-beta.14
+
+**默认配置与重要说明**
+- `settings` 新安装及恢复默认时，**阶段汇报**（及并行检索规则、上下文目标上限）现默认关闭，老用户已保存配置保持不变，可随时在「设置 -> 统计与增强」重新调整；移除历史 `rules/AGENTS.md` 内置规则文件与对应开关。
+
+**兼容性与问题修复**
+- `i18n` 补齐 Antigravity v2.37 与 v2.38 新增设置、右键菜单与提示文案的 13 语种本地化（#349、PR #350、#365）；修复 TreeWalker 剪枝导致 `<input>` / `<textarea>` 占位符漏汉化（#384）并跳过 Powertools 根节点以消除设置页卡顿。
+- `composer` 修复拖放与粘贴大文件（>20 MB）分流与并行处理、补齐语音听写 OAuth 权限（PR #343）、恢复单行内联状态栏、对齐侧栏图标（PR #376），并优化长对话意图预测与轻推理档位（#374、PR #357、#359）。
+- `lifecycle` 支持 `.gemini` 与 `antigravity` 目录软链接安装/升级及跨卷 `EXDEV` 备份回滚（#336、PR #353）；补齐 macOS 直启图标使用与移除说明（#378）。
+- `accounts` 新增 JWT 邮箱兼容识别与登录页 13 语手动恢复入口（#367、PR #368）；修复 SSH 远端窗口 TPS / 上下文显示及窄输入框换行（#373）。
+- `ui` 新增各设置分组「恢复默认」图标按钮、隐藏已过期定价优惠切换并按实时可用模型过滤价格表、清理搜索框双层聚焦蓝框，并在右侧概览隐藏已完成且未归属子智能体；侧栏对话右键菜单新增「复制文件路径」（#361）与「导出为 Markdown」（#282、PR #363）。
+
+**测试版新功能**
+- `subagents` 外部子智能体新增本机 **Claude Code CLI** 后端（PR #372），按需探测并接入统一多列模型选择器。
+- `git` 新增可选的输入框顶部原生托盘 Git 栏（PR #380，默认关闭），支持打开目录、搜索本地分支、显示其他 Worktree 占用路径及安全 `git switch` 切换分支。
+- `usage` 新增统一「外部用量来源」分组并接入本机 T3 Code Antigravity ACP 统计（PR #335，默认关闭）；额度页新增纯本地离线快照、账号备注与点击弹出消耗曲线图（#375）。
+- `plugins` 高级功能页新增 **插件的插件** 精选目录与本地检测，收录 `agy-supplier-models`（@holoiallo）与 `agy-colab-panel`（@cyscjl）。
+
+### v2.20.0-beta.13
+
+**兼容性与问题修复**
+- `sidebar` 适配 Antigravity v2.38.0 中被包裹的 `group/plugin-row`，保持 Powertools 导航入口与运行中分组纵向排列（#338、#341、#360，PR #340、#355）。
+- `sidecar` 在 Sidecar 界面加入恢复按钮，解除 Powertools 暂停后的重启死锁（#351）。安装期间清理重新生成的 Sidecar，并固定启动时使用的原生包快照。
+- `accounts` 将 Windows Electron Node 添加账号时的 `Marshal.Copy` 移入 C# 辅助类 `AgyWinCred`（#369）。
+- `composer` 消除意图预测重叠并让出 `Tab`（#366），在忙碌时阻止原位编辑并恢复输入框（#326），修复光晕 SVG 横向收缩（PR #330）和彩色用户气泡顶部的内嵌高光（PR #328）。
+- `ui` 工具调用截断时读取完整的 `transcript_full.jsonl`（#325），兼容 GitLens 更新元数据（PR #339），对齐请求事件的 `164px` 时间列（PR #347），稳定 `useScopedData` 和 `capabilities().models`，修复无限渲染。
+
+**测试版功能与性能**
+- `sync` 加固 WebDAV 第一阶段的非敏感配置同步，支持 `http://` 和 `https://`，提供异步 Windows DPAPI 密钥环及原生设置控件（PR #331 拆分）。
+- `models` 统一多列 `UnifiedModelPicker`（方案 B），使用一个全局默认模型，各功能保留内联选择器。
+- `usage` 默认关闭的 `includeSafetyMonitor` 可将 `sir_flash_lite` 和 `severe_internal_risks_agy` 的安全检查纳入用量与请求事件（#332）。
+- `ui` 新增自定义侧栏标题提示词，消除手动改名的竞态（PR #329）。首页问候语和建议本地化至 13 种语言，并保留 `zh-TW` 用户名（PR #333）。
+- `perf` 优化仪表板、总览交叉筛选和请求事件搜索，对国际化变更批次去重，批量处理侧栏读写，并缓存会话文件快照。
 
 ### v2.20.0-beta.12
 

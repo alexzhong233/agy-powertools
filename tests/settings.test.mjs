@@ -2079,7 +2079,7 @@ test('sidebarRunningGroupKeepRead defaults off for existing settings and exports
     for (const value of ['on', 1, null]) assert.throws(() => store.set({ [key]: value }), /设置/);
     assert.equal(store.set({ [key]: true })[key], true);
     assert.equal(createSettingsStore(dir).get()[key], true);
-    const exported = exportSettingsPayload(store.get(), { pluginVersion: '2.20.0-beta.12' });
+    const exported = exportSettingsPayload(store.get(), { pluginVersion: '2.20.0-beta.14' });
     assert.equal(exported.settings[key], true);
     assert.equal(exported.settings.sidebarRunningGroupKeepUnread, false);
     assert.equal(sanitizeImportedSettings(exported).patch[key], true);
@@ -2088,4 +2088,75 @@ test('sidebarRunningGroupKeepRead defaults off for existing settings and exports
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }
+});
+
+
+test('sidebar title prompt is optional, bounded, trimmed, and non-portable', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'agy-sidebar-title-prompt-'));
+  try {
+    const store = createSettingsStore(dir);
+    assert.equal(store.get().betaSidebarTitlePrompt, '');
+    assert.equal(store.set({ betaSidebarTitlePrompt: '  Keep identifiers\nUse a verb  ' }).betaSidebarTitlePrompt, 'Keep identifiers\nUse a verb');
+    assert.equal(store.set({ betaSidebarTitlePrompt: 'a'.repeat(600) }).betaSidebarTitlePrompt.length, 600);
+    assert.throws(() => store.set({ betaSidebarTitlePrompt: 'a'.repeat(601) }));
+    assert.throws(() => store.set({ betaSidebarTitlePrompt: 'a\0b' }));
+    assert.ok(NON_PORTABLE_SETTING_KEYS.has('betaSidebarTitlePrompt'));
+    assert.equal(store.reset().betaSidebarTitlePrompt, '');
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+
+test('outbound request-config overrides default off for new installs while preserving existing saved settings', t => {
+  const directory = mkdtempSync(join(tmpdir(), 'agy-stage-settings-'));
+  t.after(() => rmSync(directory, { recursive: true, force: true }));
+  const file = join(directory, 'settings.json');
+  const store = createSettingsStore(directory);
+  assert.equal(store.get().stageUpdates, false);
+  assert.equal(store.get().efficientIO, false);
+  assert.equal(store.get().contextLimit, 0);
+  // Missing or empty/corrupt files fall back to off defaults.
+  for (const raw of [{}, { stageUpdates: false }, null, []]) {
+    writeFileSync(file, JSON.stringify(raw));
+    const loaded = store.get();
+    assert.equal(loaded.stageUpdates, false);
+    assert.equal(loaded.efficientIO, false);
+    assert.equal(loaded.contextLimit, 0);
+  }
+  // Existing users who already saved explicit settings keep their preferences untouched.
+  writeFileSync(file, JSON.stringify({ stageUpdates: true, efficientIO: true, contextLimit: 500000, compact: false }));
+  const existing = store.get();
+  assert.equal(existing.stageUpdates, true);
+  assert.equal(existing.efficientIO, true);
+  assert.equal(existing.contextLimit, 500000);
+  assert.equal(existing.compact, false);
+  // Unrelated patch keeps existing explicit preferences intact.
+  const { patch } = sanitizeImportedSettings({ format: SETTINGS_EXPORT_FORMAT, schemaVersion: 1, settings: { compact: true } });
+  const afterPatch = store.set(patch);
+  assert.equal(afterPatch.stageUpdates, true);
+  assert.equal(afterPatch.efficientIO, true);
+  assert.equal(afterPatch.contextLimit, 500000);
+  assert.equal(afterPatch.compact, true);
+  // Reset restores the new off defaults cleanly.
+  const reset = store.reset();
+  assert.equal(reset.stageUpdates, false);
+  assert.equal(reset.efficientIO, false);
+  assert.equal(reset.contextLimit, 0);
+  assert.equal(createSettingsStore(directory).get().stageUpdates, false);
+});
+
+test('AI feature effort settings validate separately and reset to auto', t => {
+  const directory = mkdtempSync(join(tmpdir(), 'agy-effort-settings-'));
+  t.after(() => rmSync(directory, { recursive: true, force: true }));
+  const store = createSettingsStore(directory);
+  for (const key of ['betaAiTranslateEffort', 'betaAiPredictEffort', 'betaAiEnhanceEffort']) {
+    assert.equal(store.get()[key], '');
+    for (const effort of ['none', 'low', 'xhigh', '']) assert.equal(store.set({ [key]: effort })[key], effort);
+    for (const effort of ['bad', true, null, {}]) assert.throws(() => store.set({ [key]: effort }));
+    store.set({ [key]: 'medium' });
+  }
+  assert.throws(() => store.set({ betaAiEffort: 'low' }));
+  const reset = store.reset();
+  for (const key of ['betaAiTranslateEffort', 'betaAiPredictEffort', 'betaAiEnhanceEffort']) assert.equal(reset[key], '');
 });

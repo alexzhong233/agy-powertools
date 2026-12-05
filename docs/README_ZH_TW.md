@@ -224,6 +224,40 @@ sh ./install.sh
 
 ## 更新日誌
 
+### v2.20.0-beta.14
+
+**預設設定與重要變更**
+- `settings` 新安裝及重設預設值時，**階段回報**（以及平行檢索規則與上下文目標覆寫）現預設關閉，既有使用者的已儲存設定不受影響；移除舊版內建 `rules/AGENTS.md` 規則檔與對應開關。
+
+**相容性與問題修正**
+- `i18n` 補齊 Antigravity v2.37 與 v2.38 新增設定、右鍵選單與提示文案的 13 語系在地化（#349，PR #350、#365）；修正 TreeWalker 剪枝導致 `<input>` 與 `<textarea>` 預留文字漏譯（#384）並略過 Powertools 根節點以消除設定頁卡頓。
+- `composer` 統一大檔案（>20 MB）拖放與貼上分流並補齊聽寫 OAuth 權限（PR #343），恢復單行內嵌狀態列、對齊側欄圖示（PR #376），並改善長對話意圖預測與 GPT / Gemini 4 `xhigh` 思考層級（#374、#358，PR #357、#359）。
+- `lifecycle` 支援 `.gemini` 與 `antigravity` 符號連結目錄安裝升級及跨磁碟 `EXDEV` 備份回滾（#336，PR #353）；補充 macOS 直啟圖示移除說明（#378）。
+- `accounts` 新增 JWT 電子郵件相容識別與登入頁 13 語手動復原入口（#367，PR #368）；修正 SSH 遠端 TPS / 上下文顯示與窄輸入框換行（#373）。
+- `ui` 設定頁新增分組重設圖示、依即時模型動態過濾價格表並隱藏過期優惠切換、移除搜尋欄雙層藍框、隱藏概覽中已完成且未歸屬的子智能體，並新增側欄對話「複製檔案路徑」（#361）與「匯出為 Markdown」（#282，PR #363）。
+
+**測試版新功能**
+- `subagents` 外部子智能體新增本機 **Claude Code CLI** 後端（PR #372）。
+- `git` 新增可選的輸入框頂部原生托盤 Git 列（PR #380，預設關閉），支援開啟資料夾、搜尋分支、顯示其他 Worktree 占用路徑與安全切換分支。
+- `usage` 新增外部用量來源群組與 T3 Code Antigravity ACP 統計（PR #335，預設關閉）；額度頁新增本機離線快照、帳號備註與消耗曲線彈窗（#375）。
+- `plugins` 進階功能頁新增 **外掛的外掛** 精選目錄與本機偵測，收錄 `agy-supplier-models`（@holoiallo）與 `agy-colab-panel`（@cyscjl）。
+
+### v2.20.0-beta.13
+
+**相容性與問題修正**
+- `sidebar` 支援 Antigravity v2.38.0 將 `group/plugin-row` 包在外層容器的結構，讓 Powertools 導覽項目和執行中群組保持垂直排列（#338、#341、#360，PR #340、#355）。
+- `sidecar` 在 Sidecar 介面新增復原按鈕，解除 Powertools 暫停後的重新啟動死結（#351）。清除安裝期間重新啟動的 Sidecar，並固定開機時使用的原生套件快照。
+- `accounts` 將 Windows Electron Node 新增帳號時的 `Marshal.Copy` 移入 C# 輔助類別 `AgyWinCred`（#369）。
+- `composer` 修正意圖預測重疊並讓出 `Tab`（#366），在忙碌時防止就地編輯並恢復輸入框（#326），修正光暈 SVG 水平縮窄（PR #330）與著色使用者訊息泡泡的頂部內側高光（PR #328）。
+- `ui` 工具呼叫遭截斷時讀取完整的 `transcript_full.jsonl`（#325），相容 GitLens 更新中繼資料（PR #339），對齊請求事件的 `164px` 時間欄（PR #347），穩定 `useScopedData` 和 `capabilities().models` 以防止無限算繪。
+
+**測試版功能與效能**
+- `sync` 強化 WebDAV 第一階段的非機密設定同步，支援 `http://` 與 `https://`，提供非同步 Windows DPAPI 鑰匙圈和原生設定控制項（拆自 PR #331）。
+- `models` 統一多欄 `UnifiedModelPicker`（方案 B），採用單一全域預設模型，並在各功能保留內嵌選擇器。
+- `usage` 預設關閉的 `includeSafetyMonitor` 可將 `sir_flash_lite` 與 `severe_internal_risks_agy` 安全檢查納入用量及請求事件（#332）。
+- `ui` 新增自訂側邊欄標題提示詞，排除手動改名的競爭條件（PR #329）。首頁問候語與建議支援 13 種語言，並保留 `zh-TW` 使用者名稱（PR #333）。
+- `perf` 加快儀表板、總覽交叉篩選及請求事件搜尋，去除國際化變更批次中的重複項目，批次處理側邊欄讀寫，並快取工作階段檔案快照。
+
 ### v2.20.0-beta.12
 
 **體驗改進與問題修復**
