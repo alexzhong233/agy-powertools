@@ -944,7 +944,7 @@ test('sidebar menu-only labels translate only inside menu contexts across all 12
 });
 
 test('locale data and all localized guides exclude forbidden separators', () => {
-  const readmes=['README.md','README_EN.md',...['ZH_TW','FR','JA','KO','DE','ES','RU','VI','PT_BR','TR'].map(x=>`docs/README_${x}.md`)];
+  const readmes=['README.md','README_EN.md',...['ZH_TW','FR','JA','KO','DE','ES','RU','VI','PT_BR','TR','TH'].map(x=>`docs/README_${x}.md`)];
   const files=[...readmes,...['index',...packLanguages].map(x=>`lib/locales/${x}.mjs`)];
   for (const file of files) assert.doesNotMatch(readFileSync(file,'utf8'),/[\u00b7\u2022\u2027\u30fb]/u,file);
   for (const file of readmes) {
@@ -960,6 +960,12 @@ test('locale data and all localized guides exclude forbidden separators', () => 
     } else {
       const expectedTrHref = file.startsWith('docs/') ? 'README_TR.md' : 'docs/README_TR.md';
       assert.ok(content.includes(`<a href="${expectedTrHref}">Türkçe</a>`), `${file}: missing Türkçe switcher link`);
+    }
+    if (file === 'docs/README_TH.md') {
+      assert.ok(content.includes('<strong>ไทย</strong>'), `${file}: missing active ไทย switcher label`);
+    } else {
+      const expectedThHref = file.startsWith('docs/') ? 'README_TH.md' : 'docs/README_TH.md';
+      assert.ok(content.includes(`<a href="${expectedThHref}">ไทย</a>`), `${file}: missing ไทย switcher link`);
     }
   }
 });
@@ -1173,7 +1179,9 @@ test('Composer intent prediction loading phrases cover all 12 languages cleanly 
     ['灵感正在路上…', '靈感正在路上…', 'Catching a good follow-up...'],
     ['替你打个草稿…', '替你打個草稿…', 'Sketching your next prompt...'],
     ['从上下文找线索…', '從上下文找線索…', 'Reading between the lines...'],
-    ['琢磨接下来问什么…', '琢磨接下來問什麼…', 'Thinking of what comes next...']
+    ['琢磨接下来问什么…', '琢磨接下來問什麼…', 'Thinking of what comes next...'],
+    ['换一条建议', '換一條建議', 'Refresh suggestion'],
+    ['预测下一句', '預測下一句', 'Predict follow-up']
   ];
   const forbiddenDot = /[\u00b7\u2022\u2027\u30fb]/u;
   const source = readFileSync('lib/native-i18n.js', 'utf8');
