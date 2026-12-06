@@ -247,3 +247,123 @@ test('Overview Model statistics renders collapsible variant sub-rows, guards key
   const tbody = reqTable.children.find(c => c?.type === 'tbody');
   assert.equal(tbody.children.length, 1, 'exact variant drill-down for gemini-4-neon must NOT over-match gemini-4-neon-a');
 });
+
+test('Overview preserves identical hook order when transitioning from dashboard null skeleton to loaded data', () => {
+  const panelsCode = readFileSync(new URL('../lib/native-panels.js', import.meta.url), 'utf8');
+  const dashboardCode = readFileSync(new URL('../lib/dashboard.mjs', import.meta.url), 'utf8').replace(/^export\s+/gm, '');
+  const helperCode = readFileSync(new URL('../lib/account-helpers.mjs', import.meta.url), 'utf8').replace(/^export\s+/gm, '');
+  const i18nCode = readFileSync(new URL('../lib/native-i18n.js', import.meta.url), 'utf8');
+  const hookCounts = [];
+  let activeCalls = 0;
+  const states = [];
+  let hookIdx = 0;
+  const recordHook = name => {
+    hookCounts.push(name);
+    return activeCalls++;
+  };
+  const React = {
+    Fragment: Symbol.for('react.fragment'),
+    Component: class { constructor(props) { this.props = props; } },
+    createElement: (type, props, ...children) => ({ type, props: props || {}, children: children.flat() }),
+    useState: init => {
+      recordHook('useState');
+      const i = hookIdx++;
+      if (!(i in states)) states[i] = typeof init === 'function' ? init() : init;
+      return [states[i], v => { states[i] = typeof v === 'function' ? v(states[i]) : v; }];
+    },
+    useEffect() { recordHook('useEffect'); },
+    useLayoutEffect() { recordHook('useLayoutEffect'); },
+    useMemo: fn => { recordHook('useMemo'); return fn(); },
+    useRef: v => { recordHook('useRef'); return { current: v }; },
+    useId: () => 'id-hook-order',
+    useSyncExternalStore: (_, get) => { recordHook('useSyncExternalStore'); return get(); }
+  };
+  const now = Date.now();
+  const loadedDashboard = {
+    activeAccountEmail: 'alice@example.com',
+    accountEmails: ['alice@example.com'],
+    fxRate: 7.2,
+    requests: [
+      { id: 'n1', conversationId: 'c1', model: 'Gemini 4 Neon (XHigh)', responseModel: 'gemini-4-neon', status: 'success', inputTokens: 1000, cacheReadTokens: 3000, outputTokens: 400, ttftMs: 1500, streamingMs: 2000, durationMs: 3500, tpsDurationMs: 2000, tps: 200, tpsMode: 'stream', costUsd: 0.08, timestampMs: now - 60000, accountEmail: 'alice@example.com' },
+      { id: 'n2', conversationId: 'c1', model: 'Gemini 4 Neon (XHigh)', responseModel: 'gemini-4-neon-a', status: 'success', inputTokens: 500, cacheReadTokens: 2500, outputTokens: 300, ttftMs: 1200, streamingMs: 2000, durationMs: 3200, tpsDurationMs: 2000, tps: 150, tpsMode: 'stream', costUsd: 0.06, timestampMs: now - 30000, accountEmail: 'alice@example.com' }
+    ],
+    errors: [],
+    days: []
+  };
+  let currentDashboard = null;
+  const ctx = vm.createContext({
+    React, URL, Date, Intl, Math, Number, String, Array, Map, Set, Object, JSON, Promise, Error, RegExp, Symbol,
+    NodeFilter: { SHOW_TEXT: 4 },
+    MutationObserver: class { observe() {} disconnect() {} },
+    __agyToZhTw: toZhTw,
+    __agyInitialSettings: { language: 'zh-CN' },
+    location: { pathname: '/' },
+    document: { nodeType: 9, hidden: false, createTreeWalker: () => ({ nextNode: () => null }), querySelectorAll: () => [], createElement: () => ({ dataset: {}, remove() {} }), head: { append() {} }, querySelector: () => null, addEventListener() {}, removeEventListener() {} },
+    setInterval: () => 1, clearInterval() {}, setTimeout: () => 1, clearTimeout() {},
+    UP: 'row', TP: 'card', VP: 'section', Uy: 'button', XP: 'switch', k0: 'disclosure',
+    dq: props => ({ type: 'icon', props, children: [] }), Sy: 'tooltip',
+    navigator: { clipboard: { writeText: async () => {} } },
+    HC: 'popover', IC: 'popover-trigger', JC: 'popover-content', kT: 'select', lT: 'select-trigger', mT: 'select-menu', nT: 'select-item'
+  });
+  vm.runInContext(i18nCode, ctx);
+  vm.runInContext(`(() => { ${dashboardCode}\n${helperCode}\nglobalThis.__agyDashboard = { modelIdentity, timestampToMs, resolveWeeklyQuotaWindow, dateRange, summarizeRequests, subscriptionIdentity, distributionModels, summarizeDevices, distributionDevices, projectIdentity, summarizeProjects, distributionProjects, classifyModelRouting, annotateModelRoutingSwitches, summarizeResponseModels, summarizeModelVariants }; globalThis.__agyAccounts = { resolveCurrentAccount, quotaGroupMeta, resolveModelQuotaGroup, accountBucketStatus, summarizeAccountQuota, formatRelativeTime, formatResetCountdown, formatCompactCountdown, accountInitials, selectAutoSwitchCandidate }; })();`, ctx);
+  vm.runInContext(panelsCode, ctx);
+
+  const opts = { enabled: true, language: 'zh-CN', overviewRange: '30d', multiAccount: false, syncSharedQuotaPool: false };
+  const panels = ctx.__agyPanels({
+    version: '2.20.0-beta.17',
+    t: v => ctx.__agyI18n.t(v, opts.language),
+    defaults: opts,
+    options: () => opts,
+    settingsError: () => '',
+    state: () => ({ contextWindow: { maxTokens: 200000 } }),
+    accounts: () => null,
+    account: () => null,
+    accountFetchedAt: () => null,
+    dashboard: () => currentDashboard,
+    proxyStatus: () => null,
+    capabilities: () => ({ plan: 'Google AI Ultra', email: 'alice@example.com' }),
+    estimates: () => [],
+    subscribe: () => () => {},
+    revision: () => 0,
+    request: () => Promise.resolve({ status: 'idle' }),
+    change: () => Promise.resolve(),
+    loadDashboard: () => Promise.resolve(currentDashboard),
+    loadAccounts: () => Promise.resolve(null),
+    loadProxyStatus: () => Promise.resolve(null),
+    isRemoteSsh: () => false,
+    consumeRequestedTab: () => 'overview',
+    consumeRequestedExternalSubagent: () => ''
+  });
+
+  let overviewType = null;
+  const findType = node => {
+    if (!node || typeof node !== 'object') return null;
+    if (Array.isArray(node)) { for (const c of node) { const hit = findType(c); if (hit) return hit; } return null; }
+    if (typeof node.type === 'function' && node.props && Object.hasOwn(node.props, 'dashboard')) return node.type;
+    const kids = Array.isArray(node.children) ? node.children : [node.children];
+    return findType(kids);
+  };
+  const pageTree1 = panels.Page();
+  overviewType = findType(pageTree1);
+  assert.ok(overviewType, 'Page must render Overview element when tab=overview');
+
+  hookCounts.length = 0; activeCalls = 0; hookIdx = 0;
+  const skelTree = overviewType({ dashboard: null });
+  const render1Hooks = [...hookCounts];
+  const findByTestId = (node, id) => {
+    if (!node || typeof node !== 'object') return null;
+    if (Array.isArray(node)) { for (const c of node) { const r = findByTestId(c, id); if (r) return r; } return null; }
+    if (node.props?.['data-testid'] === id) return node;
+    if (typeof node.type === 'function') return findByTestId(node.type({ ...node.props, children: node.children }), id);
+    return findByTestId(Array.isArray(node.children) ? node.children : [node.children], id);
+  };
+  assert.ok(findByTestId(skelTree, 'agy-overview-skeleton'), 'Render 1 with dashboard=null must render skeleton');
+
+  currentDashboard = loadedDashboard;
+  hookCounts.length = 0; activeCalls = 0; hookIdx = 0;
+  const loadedTree = overviewType({ dashboard: loadedDashboard });
+  const render2Hooks = [...hookCounts];
+  assert.deepEqual(render2Hooks, render1Hooks, 'Overview hook sequence must stay identical across null -> loaded transition');
+  assert.ok(findByTestId(loadedTree, 'agy-model-variants-toggle-gemini-4-neon'), 'Render 2 must render variant toggle');
+});
