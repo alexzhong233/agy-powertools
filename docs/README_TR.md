@@ -316,6 +316,26 @@ Aşağıdaki uzantılar topluluk yazarları tarafından bağımsız olarak geli�
 
 ## Sürüm Notları
 
+### v2.19.21
+
+**Hata Düzeltmeleri ve Güçlendirme**
+- **macos** macOS 15.2 arm64 üzerinde çoklu hesap geçişi ve yeniden başlatma hataları taşınabilir BSD `ps -axww` ve double-fork ile düzeltildi (#432)
+- **ui** `GeminiSparkleIcon` içinde erken dönüş sonrası `useId` çağrısının yol açtığı React Error #310 (#436), `/onboarding` sürükleme bölgesinin yüzen şeritleri engellemesi (#441) ve `antigravity-pulse` gibi eklentilerle kenar çubuğu uyumu (#434) düzeltildi
+- **conversations** `updateConversationAnnotations` ve konuşma silme RPC konumsal parametreleri düzeltildi (#440); geçici özet atlama kilidi ertelenerek gereksiz yeniden çeviri döngüleri önlendi (#438 / PR #439)
+- **sidebar** `/btw` alt satırları okunmuşları koruma, tek tek kaldırma ve okunmuşları temizleme ile uyumlu hâle getirildi (#442)
+- **updates** Beta güncelleme denetimi GitHub API `403 / 429` sınırına takıldığında tokensız `releases.atom` yedeği eklendi (#430)
+- **subagents** Windows Direct API `edit_file` içinde CRLF / LF satır sonları korundu (#435)
+
+### v2.19.20
+
+**Hata Düzeltmeleri ve Güçlendirme**
+- **windows** Windows uygulama içi güncelleyici güçlendirildi: siyah `cmd.exe` penceresi anında kapanır, çift çatallı gözetim ile Antigravity 2.38+ `taskkill /T` kesintisine dayanır, Node >= 22.13 denetimi yapar ve başarısız adaylardan sonraki seçeneğe temiz geçiş sağlar (PR #418)
+- **subagents** 400 üzeri alt ajan içeren uzun Swarm sohbetlerindeki imza önbelleği kendini silme döngüsü ve önbellek yükü giderildi (PR #411)
+- **accounts** Gecikmeli hesap geçişinden sonra farklı hesaba giren kimlik yuvaları otomatik karantinaya alınır, e-posta/JWT çakışmaları reddedilir ve eylem **Mevcut hesabı kullan** olarak netleştirilir (#405)
+- **progress** Yeniden başlatma sonrası takılı kalan `running` durumları temizlendi ve engelleyici `notify_user` turları diskte tamamlandı olarak işaretlendi (#389)
+- **i18n** `custom-i18n.json` dosyasının yerleşik Çince girdileri geçersiz kılması sağlandı ve Git terimleri (`Local Checkout`, `Worktree`, `Diff`) iyileştirildi (#409)
+- **overview** Koşullu React Hooks sıra hatalarını önlemek için `ProjectUsage` `useState` kancaları erken dönüşten önceye taşındı (PR #419)
+
 ### v2.19.19
 
 **Hata Düzeltmeleri**

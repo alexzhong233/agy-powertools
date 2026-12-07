@@ -316,6 +316,26 @@ sh ./install.sh
 
 ## 변경 이력
 
+### v2.19.21
+
+**버그 수정 및 안정화**
+- **macos** macOS 15.2 arm64 다중 계정 전환 및 재실행 실패를 호환 BSD `ps -axww`와 이중 포크 재실행으로 해결했습니다 (#432)
+- **ui** `GeminiSparkleIcon` 조기 반환 뒤 `useId` 호출로 발생하는 React Error #310 (#436), `/onboarding` 드래그 영역의 플로팅 배너 클릭 차단 (#441), `antigravity-pulse` 등 확장과의 사이드바 공존 앵커 (#434)를 수정했습니다
+- **conversations** `updateConversationAnnotations` 및 대화 삭제 RPC 위치 인자 불일치를 수정하고 (#440), 임시 요약 건너뛰기 확정 지연과 요약-제목 경합 처리로 유휴 재번역 루프를 방지했습니다 (#438 / PR #439)
+- **sidebar** `/btw` 하위 행이 읽음 유지 설정, 개별 삭제, 읽은 항목 지우기와 연동되도록 수정해 부모 대화 클릭 시 `/btw` 항목이 사라지지 않게 했습니다 (#442)
+- **updates** Beta 업데이트 확인 시 GitHub API `403 / 429` 제한에 걸리면 토큰 없이 공개 `releases.atom`으로 자동 폴백하도록 개선했습니다 (#430)
+- **subagents** Windows Direct API `edit_file`의 CRLF / LF 줄바꿈 유지를 수정했습니다 (#435)
+
+### v2.19.20
+
+**버그 수정 및 안정화**
+- **windows** Windows 앱 내 업데이터를 강화하여 검은 `cmd.exe` 창을 즉시 닫고 이중 분기 감독으로 Antigravity 2.38+ `taskkill /T` 강제 종료를 방지하며 Node >= 22.13 검사 및 후보 폴백을 보강했습니다(PR #418)
+- **subagents** 400개 이상의 하위 에이전트가 포함된 긴 Swarm 대화에서 서명 캐시 자가 축출 루프와 캐시 과부하를 수정했습니다(PR #411)
+- **accounts** 지연 계정 전환 후 다른 계정으로 로그인된 자격 증명 슬롯을 자동 격리하고 이메일과 JWT 불일치를 차단하며 **현재 계정 사용**으로 표기를 명확히 했습니다(#405)
+- **progress** 재시작 후 이전 대화가 실행 중 상태로 남는 문제를 수정하고 차단형 `notify_user` 완료 턴을 디스크에서 완료로 표시했습니다(#389)
+- **i18n** 중국어 환경에서도 `custom-i18n.json`이 기본 사전을 덮어쓸 수 있게 수정하고 `Local Checkout` / `Worktree` / `Diff` 등 Git 용어를 개선했습니다(#409)
+- **overview** `ProjectUsage`의 `useState` 훅을 조기 반환 앞으로 이동해 React Hooks 순서 오류를 방지했습니다(PR #419)
+
 ### v2.19.19
 
 **버그 수정**

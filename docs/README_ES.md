@@ -316,6 +316,26 @@ Las extensiones siguientes son mantenidas y publicadas de forma independiente po
 
 ## Registro de cambios
 
+### v2.19.21
+
+**Correcciones y endurecimiento**
+- **macos** Se corrigieron el cambio multicuenta y el reinicio en macOS 15.2 arm64 mediante `ps -axww` BSD portable y relanzamiento con doble fork (#432)
+- **ui** Se corrigió React Error #310 por llamar a `useId` tras un retorno anticipado en `GeminiSparkleIcon` (#436), se excluyeron los banners flotantes de la zona de arrastre en `/onboarding` (#441) y se endureció el anclaje lateral para convivir con `antigravity-pulse` (#434)
+- **conversations** Se corrigieron los argumentos posicionales RPC de `updateConversationAnnotations` y eliminación de conversaciones (#440), y se evitaron retraducciones repetidas ante resúmenes provisionales (#438 / PR #439)
+- **sidebar** Las subfilas `/btw` ahora respetan la retención de leídos, permiten descarte individual y se limpian con «Limpiar leídos» (#442)
+- **updates** Se añadió respaldo sin token a `releases.atom` cuando las comprobaciones Beta alcanzan límites `403 / 429` de la API de GitHub (#430)
+- **subagents** Se conservaron saltos CRLF / LF en `edit_file` de API directa en Windows (#435)
+
+### v2.19.20
+
+**Correcciones y endurecimiento**
+- **windows** Se reforzó el actualizador de Windows para cerrar de inmediato la ventana `cmd.exe`, resistir `taskkill /T` en Antigravity 2.38+ mediante supervisión con doble fork, validar Node >= 22.13 y continuar con candidatos alternativos al fallar (PR #418)
+- **subagents** Se corrigió el bucle de autoexpulsión de caché de firmas y la saturación de caché en conversaciones Swarm extensas (>400 subagentes) (PR #411)
+- **accounts** Se aíslan automáticamente los espacios con credenciales mezcladas tras cambios diferidos, se rechazan conflictos entre correo y JWT y se renombra la acción a **Usar cuenta actual** (#405)
+- **progress** Se limpiaron estados `running` obsoletos tras reiniciar y se marcaron como completados en disco los turnos bloqueantes de `notify_user` (#389)
+- **i18n** Se permitió que `custom-i18n.json` sobrescriba entradas chinas integradas y se refinaron términos Git (`Local Checkout`, `Worktree`, `Diff`) (#409)
+- **overview** Se movieron los hooks `useState` de `ProjectUsage` antes de su retorno temprano para evitar errores de orden de React Hooks (PR #419)
+
 ### v2.19.19
 
 **Correcciones**

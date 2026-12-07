@@ -318,6 +318,26 @@ sh ./install.sh
 
 ## 更新日志
 
+### v2.19.21
+
+**问题修复与加固**
+- **macos** 修复 macOS 15.2 arm64 多账号切号失败与客户端未自动拉起的问题，改用便携 BSD `ps -axww` 与双层派生重启（#432）
+- **ui** 修复 `GeminiSparkleIcon` 在条件返回后调用 `useId` 的 React Error #310（#436）、新手指引页浮动横幅被 Electron 拖拽区拦截（#441），以及侧边栏注入锚点与 `antigravity-pulse` 等第三方插件的共存（#434）
+- **conversations** 修复 `updateConversationAnnotations` 与删除会话等 RPC 传参格式不匹配（#440），延迟锁定临时摘要跳过状态并处理摘要转标题竞态（#438 / PR #439）
+- **sidebar** `/btw` 侧边子行接入「已读保留」设置，支持单条清除与「清除已读」统一清理，点击父会话时不再丢失 `/btw` 记录（#442）
+- **updates** Beta 通道检查更新遭遇 GitHub API `403 / 429` 限流时自动回退至公开的 `releases.atom`（免 GitHub Token），校验资产后再提示更新（#430）
+- **subagents** 修复直连 API `edit_file` 在 Windows 上保持 CRLF / LF 行尾一致（#435）
+
+### v2.19.20
+
+**问题修复与加固**
+- **windows** 加固 Windows 应用内更新器：隐藏后台监控进程并即时关闭黑色 `cmd.exe` 窗口，通过双层派生避免被 Antigravity 2.38+ `taskkill /T` 误杀，提前校验 Node >= 22.13 并在候选失败时自动回退（PR #418）
+- **subagents** 修复超长 Swarm 对话（>400 子智能体）签名缓存反复驱逐导致的死循环拉取与服务端缓存抖动（PR #411）
+- **accounts** 延迟切号后若目标凭据仍登录到其他账号则自动隔离串号槽位，校验外层邮箱与 JWT 冲突，并将「重新应用」明确为「恢复当前账号」（#405）
+- **progress** 修复客户端重启后历史对话残留「进行中」状态的问题，阻塞式 `notify_user` 完成后落盘标记为已完成（#389）
+- **i18n** 修复中文下 `custom-i18n.json` 无法覆盖内置词条的问题，并优化 `Local Checkout` / `Worktree` / `Diff` 等 Git 术语译文（#409）
+- **overview** 将项目用量组件的 `useState` 移至早返回之前，避免条件触发的 React Hooks 顺序异常（PR #419）
+
 ### v2.19.19
 
 **问题修复**

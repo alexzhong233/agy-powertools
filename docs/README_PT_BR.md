@@ -316,6 +316,26 @@ As extensões abaixo são mantidas e publicadas de forma independente por autore
 
 ## Registro de alterações
 
+### v2.19.21
+
+**Correções e estabilidade**
+- **macos** Corrigidas falhas de troca de conta e reinício no macOS 15.2 arm64 usando `ps -axww` BSD portável e relançamento com double-fork (#432)
+- **ui** Corrigido React Error #310 por chamar `useId` após retorno antecipado em `GeminiSparkleIcon` (#436), banners flutuantes liberados da área de arraste em `/onboarding` (#441) e âncora lateral endurecida para conviver com `antigravity-pulse` (#434)
+- **conversations** Corrigidos argumentos posicionais de RPC em `updateConversationAnnotations` e exclusão de conversas (#440), além de evitar retraduções repetidas em resumos provisórios (#438 / PR #439)
+- **sidebar** Sublinhas `/btw` integradas à retenção de lidos, descarte individual e ação «Limpar lidos» (#442)
+- **updates** Adicionado fallback sem token para `releases.atom` quando a checagem Beta atinge limite `403 / 429` da API do GitHub (#430)
+- **subagents** Preservadas quebras CRLF / LF no `edit_file` de API direta no Windows (#435)
+
+### v2.19.20
+
+**Correções e estabilidade**
+- **windows** Reforçado o atualizador no Windows para fechar imediatamente a janela `cmd.exe`, resistir ao `taskkill /T` do Antigravity 2.38+ via supervisão double-fork, validar Node >= 22.13 e seguir para candidatos alternativos em caso de falha (PR #418)
+- **subagents** Corrigido o loop de autodespejo de cache de assinaturas e a sobrecarga de cache em conversas Swarm longas (>400 subagentes) (PR #411)
+- **accounts** Isolamento automático de slots com credenciais trocadas após alternância adiada, bloqueio de conflitos entre e-mail e JWT e clareza no botão **Usar conta atual** (#405)
+- **progress** Limpeza de estados `running` obsoletos após reinício e marcação em disco de turnos `notify_user` bloqueantes como concluídos (#389)
+- **i18n** Permitiu que `custom-i18n.json` sobrescreva entradas chinesas integradas e refinou termos Git (`Local Checkout`, `Worktree`, `Diff`) (#409)
+- **overview** Movidos os hooks `useState` de `ProjectUsage` antes do retorno antecipado para evitar erros de ordem de React Hooks (PR #419)
+
 ### v2.19.19
 
 **Correções**

@@ -318,6 +318,26 @@ The extensions below are maintained and published independently by community aut
 
 ## Changelog
 
+### v2.19.21
+
+**Bug Fixes & Hardening**
+- **macos** Fixed macOS 15.2 arm64 multi-account switching and relaunch failures using portable BSD `ps -axww` and double-fork relaunching (#432)
+- **ui** Fixed React Error #310 from calling `useId` after an early return in `GeminiSparkleIcon` (#436), opted floating banners out of the `/onboarding` drag region (#441), and hardened sidebar nav anchor placement for coexistence with third-party extensions such as `antigravity-pulse` (#434)
+- **conversations** Fixed positional RPC payload arguments for `updateConversationAnnotations` and conversation deletion (#440), and deferred finalizing provisional summary skips and summary-to-title races to prevent idle re-translation loops (#438 / PR #439)
+- **sidebar** Synced `/btw` side-question sub-rows with **Keep read** retention, single-row dismiss, and **Clear read**, preserving unread and read `/btw` items when opening their parent conversation (#442)
+- **updates** Added a zero-token `releases.atom` fallback when Beta update checks hit GitHub API `403 / 429` rate limits, validating release assets before prompting (#430)
+- **subagents** Preserved CRLF / LF line endings in direct-API `edit_file` on Windows (#435)
+
+### v2.19.20
+
+**Bug Fixes & Hardening**
+- **windows** Hardened the Windows in-app updater to detach cleanly so the black `cmd.exe` window closes immediately, survive Antigravity 2.38+ `taskkill /T` via double-fork supervision, guard Node >= 22.13, and fall through failed candidates safely (PR #418)
+- **subagents** Fixed >400-subagent signature cache self-eviction loop and server cache thrashing in long Swarm conversations (PR #411)
+- **accounts** Automatically quarantine chimera credential slots after deferred switches, reject outer-email vs JWT identity conflicts, and clarify the re-apply control as **Use current account** (#405)
+- **progress** Cleared stale `running` states after restart and marked completed blocking `notify_user` turns as `complete` on disk (#389)
+- **i18n** Allowed `custom-i18n.json` to override built-in Chinese entries and refined Git terminology (`Local Checkout`, `Worktree`, `Diff`) (#409)
+- **overview** Moved `ProjectUsage` `useState` hooks ahead of its early return to prevent conditional React Hooks order errors (PR #419)
+
 ### v2.19.19
 
 **Bug Fixes**

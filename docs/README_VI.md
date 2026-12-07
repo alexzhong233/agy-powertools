@@ -316,6 +316,26 @@ Các tiện ích dưới đây do tác giả cộng đồng duy trì và phát h
 
 ## Lịch sử phiên bản
 
+### v2.19.21
+
+**Sửa lỗi và gia cố ổn định**
+- **macos** Sửa lỗi chuyển nhiều tài khoản và tự khởi động lại trên macOS 15.2 arm64 bằng BSD `ps -axww` và cơ chế double-fork (#432)
+- **ui** Sửa lỗi React #310 do gọi `useId` sau nhánh trả về sớm trong `GeminiSparkleIcon` (#436), tách biểu ngữ nổi khỏi vùng kéo `/onboarding` (#441) và củng cố điểm neo thanh bên để cùng tồn tại với `antigravity-pulse` (#434)
+- **conversations** Sửa tham số vị trí RPC cho `updateConversationAnnotations` và xóa hội thoại (#440), đồng thời trì hoãn chốt bỏ qua tóm tắt tạm để tránh vòng lặp dịch lại (#438 / PR #439)
+- **sidebar** Đồng bộ các dòng phụ `/btw` với chế độ giữ mục đã đọc, xóa từng mục và nút xóa mục đã đọc (#442)
+- **updates** Tự động chuyển sang `releases.atom` không cần token khi kiểm tra cập nhật Beta gặp giới hạn `403 / 429` của GitHub API (#430)
+- **subagents** Giữ nguyên ký tự xuống dòng CRLF / LF cho `edit_file` Direct API trên Windows (#435)
+
+### v2.19.20
+
+**Sửa lỗi và gia cố ổn định**
+- **windows** Gia cố trình cập nhật trên Windows: tách tiến trình nền để đóng ngay cửa sổ `cmd.exe` đen, tránh bị Antigravity 2.38+ `taskkill /T` ngắt nhầm bằng cơ chế double-fork, kiểm tra sớm Node >= 22.13 và tự lùi sang phương án kế tiếp khi lỗi (PR #418)
+- **subagents** Sửa vòng lặp tự đẩy bộ đệm chữ ký và quá tải bộ đệm máy chủ trong hội thoại Swarm dài (>400 tác nhân phụ) (PR #411)
+- **accounts** Tự động cách ly khe thông tin đăng nhập bị lẫn tài khoản sau khi chuyển trễ, chặn xung đột email/JWT và làm rõ nút **Dùng tài khoản hiện tại** (#405)
+- **progress** Xóa trạng thái đang chạy còn sót sau khi khởi động lại và đánh dấu hoàn tất trên đĩa cho các lượt `notify_user` chặn chờ người dùng (#389)
+- **i18n** Cho phép `custom-i18n.json` ghi đè từ điển tiếng Trung tích hợp và tinh chỉnh thuật ngữ Git (`Local Checkout`, `Worktree`, `Diff`) (#409)
+- **overview** Di chuyển các hook `useState` trong `ProjectUsage` lên trước lệnh return sớm để tránh lỗi thứ tự React Hooks (PR #419)
+
 ### v2.19.19
 
 **Sửa lỗi**

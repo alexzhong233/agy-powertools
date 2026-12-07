@@ -316,6 +316,26 @@ Die folgenden Erweiterungen werden unabhängig von Community-Autoren gepflegt un
 
 ## Changelog
 
+### v2.19.21
+
+**Fehlerbehebungen und Härtung**
+- **macos** Kontowechsel und Neustart unter macOS 15.2 arm64 mit portablen BSD-`ps -axww`-Aufrufen und Double-Fork-Relaunch behoben (#432)
+- **ui** React-Fehler #310 durch `useId` nach frühem Return in `GeminiSparkleIcon` behoben (#436), schwebende Banner aus dem `/onboarding`-Drag-Bereich herausgenommen (#441) und Seitenleisten-Anker für Koexistenz mit Drittanbieter-Erweiterungen wie `antigravity-pulse` gehärtet (#434)
+- **conversations** Positionale RPC-Parameter für `updateConversationAnnotations` und Gesprächslöschung korrigiert (#440) sowie vorläufiges Überspringen und Summary-zu-Titel-Wettläufe bei der Titelübersetzung behoben (#438 / PR #439)
+- **sidebar** `/btw`-Unterzeilen an die Einstellung zum Behalten gelesener Einträge, Einzelentfernung und „Gelesene leeren“ angebunden (#442)
+- **updates** Tokenfreier Fallback auf `releases.atom`, wenn Beta-Updateprüfungen auf GitHub-API-Limits (`403 / 429`) treffen (#430)
+- **subagents** CRLF/LF-Zeilenenden bei Direct-API-`edit_file` unter Windows erhalten (#435)
+
+### v2.19.20
+
+**Fehlerbehebungen und Härtung**
+- **windows** Windows-In-App-Updater gehärtet: schließt das schwarze `cmd.exe`-Fenster sofort durch Entkopplung, übersteht Antigravity-2.38+ `taskkill /T` per Double-Fork-Supervision, prüft Node >= 22.13 und fällt bei fehlgeschlagenen Kandidaten sauber zurück (PR #418)
+- **subagents** Endlosschleife durch Selbstverdrängung des Signatur-Caches und Cache-Überlastung in langen Swarm-Gesprächen (>400 Subagents) behoben (PR #411)
+- **accounts** Vermischte Anmeldedaten-Slots nach verzögertem Wechsel werden automatisch isoliert, E-Mail/JWT-Konflikte abgelehnt und die Aktion klar als **Aktuelles Konto verwenden** bezeichnet (#405)
+- **progress** Veraltete `running`-Zustände nach einem Neustart bereinigt und abgeschlossene blockierende `notify_user`-Schritte auf der Festplatte als abgeschlossen markiert (#389)
+- **i18n** `custom-i18n.json` überschreibt nun auch eingebaute chinesische Einträge; Git-Begriffe (`Local Checkout`, `Worktree`, `Diff`) wurden verfeinert (#409)
+- **overview** `useState`-Hooks in `ProjectUsage` vor das frühe Return verschoben, um React-Hooks-Reihenfolgefehler zu verhindern (PR #419)
+
 ### v2.19.19
 
 **Fehlerbehebungen**

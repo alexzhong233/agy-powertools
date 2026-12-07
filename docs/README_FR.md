@@ -316,6 +316,26 @@ Les extensions ci-dessous sont maintenues et publiées indépendamment par des a
 
 ## Historique des versions
 
+### v2.19.21
+
+**Corrections et renforcement**
+- **macos** Correction du changement multicompte et du relancement sous macOS 15.2 arm64 via `ps -axww` BSD portable et double fork (#432)
+- **ui** Correction de React Error #310 lié à `useId` après retour anticipé dans `GeminiSparkleIcon` (#436), exclusion des bannières flottantes de la zone de glissement `/onboarding` (#441) et ancrage latéral renforcé pour coexister avec `antigravity-pulse` (#434)
+- **conversations** Correction des paramètres positionnels RPC pour `updateConversationAnnotations` et la suppression de conversations (#440), et suppression des retraductions en boucle sur résumés provisoires (#438 / PR #439)
+- **sidebar** Intégration des sous-lignes `/btw` à la conservation des éléments lus, suppression individuelle et bouton « Effacer les lus » (#442)
+- **updates** Ajout d’un repli sans jeton sur `releases.atom` lorsque la vérification Beta atteint la limite `403 / 429` de l’API GitHub (#430)
+- **subagents** Préservation des fins de ligne CRLF / LF dans `edit_file` API directe sous Windows (#435)
+
+### v2.19.20
+
+**Corrections et renforcement**
+- **windows** Renforcement du module de mise à jour Windows : fermeture immédiate de la fenêtre `cmd.exe`, supervision détachée résistant à `taskkill /T` sur Antigravity 2.38+, vérification de Node >= 22.13 et bascule propre sur les candidats suivants (PR #418)
+- **subagents** Correction de la boucle d'éviction du cache de signatures et de la surcharge serveur dans les longues conversations Swarm (>400 sous-agents) (PR #411)
+- **accounts** Mise en quarantaine automatique des emplacements d'identifiants mélangés après un changement différé, rejet des conflits e-mail/JWT et renommage de l'action en **Utiliser le compte actuel** (#405)
+- **progress** Suppression des états `running` périmés après redémarrage et marquage sur disque des tours `notify_user` bloquants comme terminés (#389)
+- **i18n** Prise en charge du remplacement des traductions chinoises intégrées via `custom-i18n.json` et amélioration des termes Git (`Local Checkout`, `Worktree`, `Diff`) (#409)
+- **overview** Déplacement des hooks `useState` de `ProjectUsage` avant son retour anticipé pour éviter toute erreur d'ordre des hooks React (PR #419)
+
 ### v2.19.19
 
 **Correctifs**
