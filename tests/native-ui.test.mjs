@@ -16916,3 +16916,933 @@ test('Boundary isolates non-page errors from status.healthy and recovers page er
   assert.equal(p.context.__agyPowertools.status.healthy, true);
   p.context.__agyPowertools.dispose();
 });
+
+test('Completion lazy-loads turn.toolDetails only when expanded and SpeedStats honors compacted requestSummary, requestIndex, and cacheHit fields', async () => {
+  const p = page(true);
+  p.context.location.pathname = '/c/conv-lazy-ui';
+  const mounted = new Map();
+  const evalTree = (node, hookPath = 'root') => {
+    if (!node || typeof node !== 'object') return node;
+    if (Array.isArray(node)) return node.map((c, i) => evalTree(c, `${hookPath}[${c?.props?.key != null ? `k:${c.props.key}` : i}]`));
+    if (typeof node.type === 'function') {
+      const fnPath = `${hookPath}>${node.type.name || 'fn'}${node.props?.key != null ? `#${node.props.key}` : ''}`;
+      let sIdx = 0;
+      let eIdx = 0;
+      const bucket = mounted.get(fnPath) || { states: [], effects: [], pendingEffects: [] };
+      mounted.set(fnPath, bucket);
+      p.context.React.useState = init => {
+        const idx = sIdx++;
+        if (!(idx in bucket.states)) bucket.states[idx] = typeof init === 'function' ? init() : init;
+        return [bucket.states[idx], v => { bucket.states[idx] = typeof v === 'function' ? v(bucket.states[idx]) : v; }];
+      };
+      p.context.React.useEffect = (fn, deps) => {
+        const idx = eIdx++;
+        const prev = bucket.effects[idx];
+        const changed = !prev || deps === undefined || !Array.isArray(prev.deps)
+          || deps.length !== prev.deps.length
+          || deps.some((d, j) => !Object.is(d, prev.deps[j]));
+        if (changed) {
+          bucket.pendingEffects.push({ idx, fn, deps: Array.isArray(deps) ? deps.slice() : undefined });
+        }
+      };
+      p.context.React.useRef = init => ({ current: init });
+      const rendered = node.type({ ...(node.props || {}), children: node.children });
+      return evalTree(rendered, fnPath);
+    }
+    return { ...node, children: (node.children || []).map((c, i) => evalTree(c, `${hookPath}.${c?.props?.key != null ? `k:${c.props.key}` : i}`)) };
+  };
+  const roots = new Map();
+  p.context.React = {
+    Fragment: Symbol('Fragment'),
+    createElement: (type, props, ...children) => ({ type, props: props || {}, children: children.flat() }),
+    useState: init => [typeof init === 'function' ? init() : init, () => {}],
+    useEffect() {},
+    useRef: init => ({ current: init }),
+    useSyncExternalStore: (_, getSnap) => getSnap()
+  };
+  p.context.ReactDOM = {
+    createRoot(host) {
+      return {
+        render(el) { roots.set(host.dataset?.agyPowertoolsRoot || host, el); },
+        unmount() { roots.delete(host.dataset?.agyPowertoolsRoot || host); }
+      };
+    }
+  };
+  p.context.getComputedStyle = () => ({ display: 'flex' });
+  p.context.HC = ({ children }) => ({ type: 'popover', props: {}, children });
+  p.context.IC = ({ children }) => ({ type: 'trigger', props: {}, children });
+  p.context.JC = props => ({ type: 'dialog', props, children: props.children || [] });
+  p.context.Uy = props => ({ type: 'button', props, children: props.children || [] });
+  p.context.k0 = function StatefulK0(props) {
+    const [expanded, setExpanded] = p.context.React.useState(Boolean(props.defaultExpanded));
+    return {
+      type: 'disclosure',
+      props: { ...props, 'data-expanded': String(expanded), onToggle: () => setExpanded(v => !v) },
+      children: [props.trigger, ...(expanded ? (props.children || []) : [])]
+    };
+  };
+  p.context.Sy = props => ({ type: 'tooltip', props, children: props.children || [] });
+  p.context.dq = props => ({ type: 'icon', props, children: [] });
+  p.context.HU = m => m?.stepIndex;
+  p.context.__agyNativeAdapter.wrap = el => el;
+  p.context.__agyNativeAdapter.installPage = () => true;
+  p.context.__agyNativeAdapter.composerCascadeId = () => 'conv-lazy-ui';
+  let panelEnv = null;
+  p.context.__agyPanels = env => { panelEnv = env; return { Page: () => null, Sidebar: () => null, dispose() {} }; };
+
+  const parent = { insertBefore(child) { child.isConnected = true; } };
+  const trigger = { isConnected: true, parentElement: parent, nextSibling: null, closest: sel => sel === '.surface-composer-card' ? {} : null };
+  const responseEl = {
+    isConnected: true,
+    firstChild: null,
+    children: [],
+    insertBefore(child) { child.isConnected = true; },
+    closest: () => null,
+    querySelector: () => null,
+    querySelectorAll: () => []
+  };
+  p.context.__agyNativeAdapter.fiber = el => el === responseEl ? { memoizedProps: { container: { steps: [{ step: { case: 'userInput' }, metadata: { stepIndex: 10 } }] } }, return: null } : null;
+  p.document.querySelectorAll = sel => {
+    if (sel === '[data-testid="model-selector-trigger"]') return [trigger];
+    if (sel === '[data-testid="agent-response"]') return [responseEl];
+    return [];
+  };
+
+  let curSettings = { enabled: true, timing: true, toolDetails: true, speedStats: true, contextRing: true, language: 'zh-CN' };
+  const toolDetailsCalls = [];
+  p.context.__agyPowertoolsHost = raw => {
+    const req = JSON.parse(raw);
+    if (req.method === 'settings.get') {
+      queueMicrotask(() => p.context.__agyPowertoolsReceive(req.id, { ...curSettings }));
+    } else if (req.method === 'settings.set') {
+      curSettings = { ...curSettings, ...(req.settings || {}) };
+      queueMicrotask(() => p.context.__agyPowertoolsReceive(req.id, { ...curSettings }));
+    } else if (req.method === 'state') {
+      queueMicrotask(() => p.context.__agyPowertoolsReceive(req.id, {
+        conversationId: 'conv-lazy-ui',
+        modelName: 'Gemini 4 Neon',
+        telemetry: { turnCount: 1, stepCount: 15, requestCount: 50, tps: 80, peakTps: 100, latestTps: 90, totalTokens: 5000, inputTokens: 4000, cacheReadTokens: 500, outputTokens: 500, cacheHitPercent: 11.1, toolCount: 3 },
+        contextWindow: { usedPercent: 10, usedTokens: 10000, maxTokens: 100000, categories: [] },
+        turns: [{ turnNumber: 1, stepIndexStart: 10, stepIndexEnd: 14, status: 'complete', durationMs: 5000, completedAtIso: '2026-12-06T10:00:05Z', toolCallCount: 3 }],
+        requests: [
+          { requestIndex: 49, id: 'r-49', model: 'Gemini 4 Neon', timestampMs: 1_796_000_000_000, inputTokens: 1000, cacheReadTokens: 4000, outputTokens: 200, tps: 85, tpsMode: 'stream', tpsDurationMs: 2350, durationMs: 2600 },
+          { requestIndex: 50, id: 'r-50', model: 'Gemini 4 Neon', timestampMs: 1_796_000_005_000, inputTokens: 500, cacheReadTokens: 4500, outputTokens: 300, tps: 95, tpsMode: 'stream', tpsDurationMs: 3150, durationMs: 3400, retries: 1 }
+        ],
+        requestSummary: { totalCount: 50, retryTotal: 4, streamStallCount: 2, latestRetrySamples: ['stream idle timeout'], lastRequestId: 'r-50', lastRequestTimestampMs: 1_796_000_005_000, lastRequestCacheHitPercent: null, lastRequestInputTokens: 500, lastRequestCacheReadTokens: 4500 },
+        modelBreakdown: [],
+        errors: []
+      }));
+    } else if (req.method === 'turn.toolDetails') {
+      toolDetailsCalls.push(req);
+      if (toolDetailsCalls.length === 1) {
+        queueMicrotask(() => p.context.__agyPowertoolsReceive(req.id, { error: '临时断连' }));
+        return;
+      }
+      if (toolDetailsCalls.length === 2) {
+        queueMicrotask(() => p.context.__agyPowertoolsReceive(req.id, { ok: true, conversationId: req.conversationId, stepIndexStart: req.stepIndexStart, toolCount: 0, toolGroups: [] }));
+        return;
+      }
+      queueMicrotask(() => p.context.__agyPowertoolsReceive(req.id, {
+        ok: true,
+        conversationId: req.conversationId,
+        stepIndexStart: req.stepIndexStart,
+        toolCount: 3,
+        toolGroups: [{ groupKey: 'commands', groupLabel: '命令', items: [{ id: `step-11-tool-${toolDetailsCalls.length}`, itemLabel: 'Run test', detailTitle: 'npm test', outputPreview: `passed-${toolDetailsCalls.length}` }] }]
+      }));
+    }
+  };
+
+  vm.runInContext(source, p.context);
+  await new Promise(r => setTimeout(r, 20));
+
+  const completionEl = [...roots.values()].find(el => el?.type?.name === 'Completion');
+  assert.ok(completionEl, 'Completion should mount');
+  const findNode = (n, pred) => {
+    if (!n || typeof n !== 'object') return null;
+    if (pred(n)) return n;
+    for (const c of (n.children || [])) {
+      const hit = findNode(c, pred);
+      if (hit) return hit;
+    }
+    return null;
+  };
+  const flushEffects = () => {
+    for (const bucket of mounted.values()) {
+      for (const item of bucket.pendingEffects.splice(0)) {
+        const prev = bucket.effects[item.idx];
+        if (typeof prev?.cleanup === 'function') prev.cleanup();
+        const cleanup = item.fn();
+        bucket.effects[item.idx] = { deps: item.deps, cleanup };
+      }
+    }
+  };
+
+  const treeCollapsed = evalTree(completionEl, 'comp');
+  flushEffects();
+  assert.equal(toolDetailsCalls.length, 0, 'Collapsed Completion must not fetch turn.toolDetails');
+  const k0Collapsed = findNode(treeCollapsed, n => n.type === 'disclosure');
+  assert.equal(k0Collapsed?.props?.['data-expanded'], 'false');
+
+  // Click expands k0 and immediately shows loading state on the first frame (no empty agy-tool-details flash)
+  const wrapper = findNode(treeCollapsed, n => typeof n.props?.onClickCapture === 'function');
+  assert.ok(wrapper, 'Completion toggle should expose onClickCapture lazy loader');
+  wrapper.props.onClickCapture();
+  k0Collapsed.props.onToggle();
+
+  const treeFirstExpandFrame = evalTree(completionEl, 'comp');
+  assert.ok(findNode(treeFirstExpandFrame, n => n.props?.['data-testid'] === 'agy-tool-details-loading'), 'First expanded frame must render loading state before effect runs');
+  assert.equal(findNode(treeFirstExpandFrame, n => n.props?.['data-testid'] === 'agy-tool-details'), null);
+
+  // 1st attempt fails transiently and renders retry button
+  flushEffects();
+  await new Promise(r => setTimeout(r, 20));
+  assert.equal(toolDetailsCalls.length, 1);
+  assert.equal(toolDetailsCalls[0].conversationId, 'conv-lazy-ui');
+  assert.equal(toolDetailsCalls[0].stepIndexStart, 10);
+
+  const treeError = evalTree(completionEl, 'comp');
+  flushEffects();
+  assert.equal(toolDetailsCalls.length, 1, 'Re-rendering error state with unchanged deps must not re-fire effect');
+  const retryBtn1 = findNode(treeError, n => n.props?.['data-testid'] === 'agy-tool-details-retry');
+  assert.ok(retryBtn1, 'Failed ToolDetails load must expose a retry button');
+  retryBtn1.props.onClick({ stopPropagation() {} });
+
+  // 2nd attempt returns transient empty [] when toolCallCount > 0 -> must still expose retry instead of dead-end empty div
+  evalTree(completionEl, 'comp');
+  flushEffects();
+  await new Promise(r => setTimeout(r, 20));
+  assert.equal(toolDetailsCalls.length, 2);
+
+  const treeTransientEmpty = evalTree(completionEl, 'comp');
+  const retryBtn2 = findNode(treeTransientEmpty, n => n.props?.['data-testid'] === 'agy-tool-details-retry');
+  assert.ok(retryBtn2, 'Transient empty toolGroups when toolCallCount > 0 must expose retry');
+  retryBtn2.props.onClick({ stopPropagation() {} });
+
+  // 3rd attempt succeeds and renders loaded tool groups
+  evalTree(completionEl, 'comp');
+  flushEffects();
+  await new Promise(r => setTimeout(r, 20));
+  assert.equal(toolDetailsCalls.length, 3);
+
+  const treeLoaded = evalTree(completionEl, 'comp');
+  const detailsEl = findNode(treeLoaded, n => n.props?.['data-testid'] === 'agy-tool-details');
+  assert.ok(detailsEl, 'ToolDetails should render loaded tool groups after retry');
+  assert.ok(JSON.stringify(detailsEl).includes('passed-3'));
+
+  // Same turn updating stepIndexEnd / toolCallCount while expanded must stay expanded and refresh details
+  const updatedSameTurnEl = {
+    ...completionEl,
+    props: {
+      ...completionEl.props,
+      turn: { ...completionEl.props.turn, stepIndexEnd: 15, toolCallCount: 4 }
+    }
+  };
+  const treeSameTurnUpdating = evalTree(updatedSameTurnEl, 'comp');
+  assert.equal(findNode(treeSameTurnUpdating, n => n.type === 'disclosure')?.props?.['data-expanded'], 'true');
+  flushEffects();
+  await new Promise(r => setTimeout(r, 20));
+  assert.equal(toolDetailsCalls.length, 4, 'Updated toolCallCount on an already-expanded turn must refresh details');
+  const treeSameTurnLoaded = evalTree(updatedSameTurnEl, 'comp');
+  assert.ok(JSON.stringify(treeSameTurnLoaded).includes('passed-4'));
+
+  // Virtualized DOM reuse for a different turn must reset both k0 expanded state (via key) and loadRequested
+  const recycledEl = {
+    ...completionEl,
+    props: {
+      ...completionEl.props,
+      turn: { turnNumber: 2, stepIndexStart: 20, stepIndexEnd: 24, status: 'complete', durationMs: 3000, completedAtIso: '2026-12-06T10:01:00Z', toolCallCount: 2 }
+    }
+  };
+  const treeRecycled = evalTree(recycledEl, 'comp');
+  flushEffects();
+  await new Promise(r => setTimeout(r, 20));
+  assert.equal(toolDetailsCalls.length, 4, 'Recycled Completion for another turn must not auto-fetch while collapsed');
+  assert.equal(findNode(treeRecycled, n => n.type === 'disclosure')?.props?.['data-expanded'], 'false', 'k0 must reset to collapsed when turn identity key changes');
+  assert.equal(findNode(treeRecycled, n => n.props?.['data-testid'] === 'agy-tool-details'), null);
+
+  // Toggling toolDetails off in settings must invalidate responseDoneCache fastKey and replace toggle with plain completion-time
+  assert.equal(typeof panelEnv?.change, 'function');
+  await panelEnv.change({ toolDetails: false });
+  const completionAfterToggle = [...roots.values()].find(el => el?.type?.name === 'Completion');
+  const treeToggleOff = evalTree(completionAfterToggle, 'comp-off');
+  assert.equal(findNode(treeToggleOff, n => n.type === 'disclosure'), null, 'Disabling toolDetails must unmount disclosure toggle even for responseDoneCache-cached turns');
+  assert.ok(findNode(treeToggleOff, n => n.props?.['data-testid'] === 'agy-completion-time'));
+
+  const entryEl = [...roots.values()].find(el => el?.type?.name === 'NativeEntry');
+  assert.ok(entryEl, 'NativeEntry should mount');
+  const entryTree = JSON.stringify(evalTree(entryEl, 'entry'));
+  assert.ok(entryTree.includes('#50 95 tok/s'), 'SpeedStats should preserve true 1-based requestIndex #50');
+  assert.ok(entryTree.includes('90%'), 'SpeedStats should preserve per-request cacheHitPercent (4500/5000=90%)');
+  assert.ok(entryTree.includes('stream idle timeout'), 'SpeedStats should render latestRetrySamples from requestSummary');
+
+  p.context.__agyPowertools.dispose();
+});
+
+test('Issue #434: sidebar nav coexists with sibling third-party plugin at anchor.nextSibling without flicker while keeping native items after Powertools', () => {
+  const p = page(true);
+  const children = [];
+  const syncSiblings = () => {
+    for (let i = 0; i < children.length; i++) children[i].nextSibling = children[i + 1] || null;
+  };
+  let insertCount = 0;
+  let navIdentified = true;
+  const navContainer = {
+    id: 'sidebar-nav',
+    nodeType: 1,
+    isConnected: true,
+    insertBefore(node, before) {
+      insertCount++;
+      const existingIdx = children.indexOf(node);
+      if (existingIdx >= 0) children.splice(existingIdx, 1);
+      node.isConnected = true;
+      node.parentElement = navContainer;
+      if (before && children.includes(before)) children.splice(children.indexOf(before), 0, node);
+      else children.push(node);
+      syncSiblings();
+    }
+  };
+  const makeItem = (id, { href = '', testId = '', hasChildHref = false } = {}) => ({
+    id,
+    nodeType: 1,
+    dataset: {},
+    isConnected: true,
+    parentElement: navContainer,
+    nextSibling: null,
+    matches: sel => sel === 'a[href]' && Boolean(href),
+    querySelector: sel => (sel === 'a[href]' && hasChildHref ? { href: '/nested' } : null),
+    getAttribute: attr => (attr === 'data-testid' ? testId : null),
+    closest: sel => (sel === '[data-testid="sidebar-navigation-items"]' && navIdentified ? navContainer : null)
+  });
+  const newChat = makeItem('new-chat', { href: '/new' });
+  const custLink = makeItem('cust', { href: '/customizations' });
+  const settingsLink = makeItem('settings', { href: '/settings' });
+  const sidebarNativeBtn = makeItem('sidebar-native', { testId: 'sidebar-automations' });
+  const pulseBtn = makeItem('pulse-plugin');
+  children.push(newChat, custLink, settingsLink, sidebarNativeBtn);
+  syncSiblings();
+
+  let observerCb = null;
+  let scheduled = null;
+  p.context.MutationObserver = class {
+    constructor(cb) { observerCb = cb; }
+    observe() {}
+    disconnect() {}
+  };
+  p.context.setTimeout = cb => { scheduled = cb; return 1; };
+  p.context.ReactDOM = { createRoot() { return { render() {}, unmount() {} }; } };
+  p.context.__agyNativeAdapter.installPage = () => true;
+  p.context.__agyPanels = () => ({ Page: () => null, Sidebar: () => null, dispose() {} });
+  p.context.__agySidebarMonitor = () => ({ sync() {}, RunningGroup: () => null, dispose() {} });
+  p.document.querySelector = sel => {
+    if (sel === 'a[href="/customizations"]') return custLink;
+    if (sel === '[data-testid="sidebar-navigation-items"]' && navIdentified) return navContainer;
+    return null;
+  };
+  p.context.__agyInitialSettings = { enabled: true, sidebarRunningGroup: true };
+  vm.runInContext(source, p.context);
+
+  assert.deepEqual(
+    children.map(c => c.id || c.dataset?.agyPowertoolsRoot),
+    ['new-chat', 'cust', 'management', 'sidebar-running-group', 'settings', 'sidebar-native']
+  );
+
+  // Third-party plugin (antigravity-pulse) inserts itself directly after /customizations
+  children.splice(children.indexOf(custLink) + 1, 0, pulseBtn);
+  syncSiblings();
+  const countBeforeTick = insertCount;
+
+  // Trigger multiple observer ticks on navContainer path: zero insertBefore swaps
+  for (let i = 0; i < 3; i++) {
+    observerCb?.([{ target: { closest: () => null } }]);
+    scheduled?.();
+  }
+  assert.equal(insertCount, countBeforeTick, 'navContainer path must not swap or flicker against sibling plugin');
+  assert.deepEqual(
+    children.map(c => c.id || c.dataset?.agyPowertoolsRoot),
+    ['new-chat', 'cust', 'pulse-plugin', 'management', 'sidebar-running-group', 'settings', 'sidebar-native']
+  );
+
+  // Fallback path (when sidebar-navigation-items marker is absent): still zero swaps
+  navIdentified = false;
+  observerCb?.([{ target: { closest: () => null } }]);
+  scheduled?.();
+  assert.equal(insertCount, countBeforeTick, 'fallback parent path must not swap or flicker against sibling plugin');
+  assert.deepEqual(
+    children.map(c => c.id || c.dataset?.agyPowertoolsRoot),
+    ['new-chat', 'cust', 'pulse-plugin', 'management', 'sidebar-running-group', 'settings', 'sidebar-native']
+  );
+
+  p.context.__agyPowertools.dispose();
+
+  // Also verify initial mount when sibling plugin is already mounted before Powertools
+  const p2 = page(true);
+  const c2 = [];
+  const sync2 = () => { for (let i = 0; i < c2.length; i++) c2[i].nextSibling = c2[i + 1] || null; };
+  const nav2 = {
+    id: 'sidebar-nav-2',
+    nodeType: 1,
+    isConnected: true,
+    insertBefore(node, before) {
+      const idx = c2.indexOf(node);
+      if (idx >= 0) c2.splice(idx, 1);
+      node.isConnected = true;
+      node.parentElement = nav2;
+      if (before && c2.includes(before)) c2.splice(c2.indexOf(before), 0, node);
+      else c2.push(node);
+      sync2();
+    }
+  };
+  const mk2 = (id, opts = {}) => ({
+    id, nodeType: 1, dataset: {}, isConnected: true, parentElement: nav2, nextSibling: null,
+    matches: sel => sel === 'a[href]' && Boolean(opts.href),
+    querySelector: sel => (sel === 'a[href]' && opts.hasChildHref ? { href: '/nested' } : null),
+    getAttribute: attr => (attr === 'data-testid' ? (opts.testId || '') : null),
+    closest: sel => (sel === '[data-testid="sidebar-navigation-items"]' ? nav2 : null)
+  });
+  const cust2 = mk2('cust', { href: '/customizations' });
+  const pulse2 = mk2('pulse-plugin');
+  const settings2 = mk2('settings', { href: '/settings' });
+  c2.push(cust2, pulse2, settings2);
+  sync2();
+  p2.context.ReactDOM = { createRoot() { return { render() {}, unmount() {} }; } };
+  p2.context.__agyNativeAdapter.installPage = () => true;
+  p2.context.__agyPanels = () => ({ Page: () => null, Sidebar: () => null, dispose() {} });
+  p2.document.querySelector = sel => sel === 'a[href="/customizations"]' ? cust2 : sel === '[data-testid="sidebar-navigation-items"]' ? nav2 : null;
+  p2.context.__agyInitialSettings = { enabled: true };
+  vm.runInContext(source, p2.context);
+  assert.deepEqual(c2.map(c => c.id || c.dataset?.agyPowertoolsRoot), ['cust', 'pulse-plugin', 'management', 'settings']);
+  p2.context.__agyPowertools.dispose();
+});
+
+test('Issue #427: reveal prefers electronNative.revealInFilePicker on local windows, guards SSH, falls back on error, and uses openExternal for update links', async () => {
+  const flush = async () => {
+    await new Promise(r => setImmediate(r));
+    await new Promise(r => setImmediate(r));
+  };
+  const p = page(true);
+  const hostCalls = [];
+  const nativeReveals = [];
+  const nativeExternals = [];
+  const windowOpens = [];
+  const toasts = [];
+  const renderedRoots = [];
+  let revealImpl = async uri => { nativeReveals.push(uri); };
+  let openExternalImpl = async url => { nativeExternals.push(url); };
+  let revealUriReply = req => ({ ok: true, path: 'C:\\Work\\demo.txt', uri: req.uri });
+  let env = null;
+  let officeCtx = null;
+
+  const makeEl = () => {
+    const listeners = new Map();
+    const el = {
+      dataset: {},
+      children: [],
+      style: {},
+      isConnected: true,
+      textContent: '',
+      append(...items) {
+        for (const item of items) {
+          if (item && typeof item === 'object') { item.isConnected = true; this.children.push(item); }
+        }
+      },
+      appendChild(child) { child.isConnected = true; this.children.push(child); return child; },
+      setAttribute() {},
+      removeAttribute() {},
+      addEventListener(type, fn) { listeners.set(type, fn); },
+      removeEventListener() {},
+      click() { listeners.get('click')?.(); },
+      remove() { this.isConnected = false; }
+    };
+    return el;
+  };
+  p.document.createElement = () => makeEl();
+  p.document.body = makeEl();
+  p.document.head = makeEl();
+  const sidebarNav = {
+    isConnected: true,
+    insertBefore(node) { node.isConnected = true; }
+  };
+  p.document.querySelector = sel => (sel === '[data-testid="sidebar-navigation-items"]' ? sidebarNav : null);
+  p.context.um = () => payload => { toasts.push(payload); };
+  p.context.window = {
+    innerWidth: 1280,
+    innerHeight: 800,
+    open: (url, target, features) => { windowOpens.push({ url, target, features }); },
+    addEventListener() {},
+    removeEventListener() {}
+  };
+  p.context.electronNative = {
+    revealInFilePicker: uri => revealImpl(uri),
+    openExternal: url => openExternalImpl(url)
+  };
+  p.context.__agyPlatform = 'win32';
+  p.context.__agyInitialSettings = { enabled: true, fileContextMenu: true, officePreview: true, language: 'en' };
+  p.context.React = {
+    createElement: (type, props, ...children) => ({ type, props: props || {}, children: children.flat() }),
+    Fragment: 'fragment',
+    useState: init => {
+      const val = typeof init === 'function' ? init() : init;
+      return [val, () => {}];
+    },
+    useEffect: fn => { try { fn(); } catch {} },
+    useLayoutEffect: fn => { try { fn(); } catch {} },
+    useRef: init => ({ current: init }),
+    useSyncExternalStore: (_, getSnap) => getSnap()
+  };
+  p.context.ReactDOM = {
+    createRoot: host => ({
+      render(tree) {
+        renderedRoots.push({ host, tree });
+        if (tree && typeof tree.type === 'function' && host.dataset?.agyPowertoolsRoot === 'management') {
+          try { tree.type({ ...(tree.props || {}), children: tree.children }); } catch {}
+        }
+      },
+      unmount() {}
+    })
+  };
+  p.context.HC = props => ({ type: 'HC', props, children: props.children });
+  p.context.IC = props => ({ type: 'IC', props, children: props.children });
+  p.context.JC = props => ({ type: 'JC', props, children: props.children });
+  p.context.KC = props => ({ type: 'KC', props, children: props.children });
+  p.context.GC = props => ({ type: 'GC', props, children: props.children });
+  p.context.dq = props => ({ type: 'dq', props, children: [] });
+  p.context.__agyNativeAdapter = {
+    wrap: el => el,
+    installPage: () => true,
+    capabilities: () => ({}),
+    dispose() {}
+  };
+  p.context.__agyPanels = e => {
+    env = e;
+    return {
+      Page: () => null,
+      Sidebar: () => null,
+      notify: payload => { toasts.push(payload); },
+      dispose() {}
+    };
+  };
+  p.context.__agyOfficePreview = {
+    sync(ctx) { officeCtx = ctx; return true; },
+    openNativeTabOrSync(ctx) { officeCtx = ctx; return true; },
+    dispose() {}
+  };
+  p.context.__agyPowertoolsHost = raw => {
+    const req = JSON.parse(raw);
+    hostCalls.push(req);
+    queueMicrotask(() => {
+      if (req.method === 'file.revealUri') {
+        p.context.__agyPowertoolsReceive?.(req.id, revealUriReply(req));
+      } else if (req.method === 'file.reveal') {
+        p.context.__agyPowertoolsReceive?.(req.id, { ok: true, path: 'C:\\Work\\demo.txt' });
+      } else if (req.method === 'file.openWithList') {
+        p.context.__agyPowertoolsReceive?.(req.id, { ok: true, apps: [{ id: 'explorer', label: 'File Explorer', kind: 'system', icon: 'explorer' }] });
+      } else if (req.method === 'launcher.windowsDirectStatus') {
+        p.context.__agyPowertoolsReceive?.(req.id, { supported: true, installed: true, shortcutPath: 'C:\\Desktop\\Antigravity.lnk' });
+      } else if (req.method === 'launcher.windowsDirectReveal') {
+        p.context.__agyPowertoolsReceive?.(req.id, { ok: true, revealed: true });
+      } else if (req.method === 'update.autoCheck') {
+        p.context.__agyPowertoolsReceive?.(req.id, {
+          status: 'available',
+          version: '2.99.0',
+          canInstall: false,
+          releaseUrl: 'https://github.com/WhiteBr1ck/agy-powertools/releases/tag/v2.99.0'
+        });
+      } else {
+        p.context.__agyPowertoolsReceive?.(req.id, { enabled: true, fileContextMenu: true, officePreview: true, language: 'en' });
+      }
+    });
+  };
+  vm.runInContext(source, p.context);
+  await flush();
+
+  const expand = node => {
+    if (!node || typeof node !== 'object') return node;
+    if (Array.isArray(node)) return node.map(expand);
+    if (typeof node.type === 'function') return expand(node.type({ ...(node.props || {}), children: node.children }));
+    return { ...node, children: (node.children || []).map(expand) };
+  };
+  const walk = (node, acc = []) => {
+    if (!node || typeof node !== 'object') return acc;
+    if (Array.isArray(node)) { node.forEach(n => walk(n, acc)); return acc; }
+    acc.push(node);
+    if (node.children) walk(node.children, acc);
+    if (node.props?.children) walk(node.props.children, acc);
+    return acc;
+  };
+  const openFileMenu = uri => {
+    const fileNode = {
+      getAttribute: attr => (attr === 'data-uri' ? uri : null),
+      closest: sel => (sel && sel.includes('data-uri') ? fileNode : null)
+    };
+    for (const fn of p.callbacks.get('contextmenu') || []) {
+      fn({ target: fileNode, clientX: 40, clientY: 60, preventDefault() {}, stopPropagation() {} });
+    }
+    return walk(expand(renderedRoots[renderedRoots.length - 1].tree));
+  };
+
+  // 1. Local file context menu reveal prefers file.revealUri -> electronNative.revealInFilePicker (no file.reveal)
+  const menu1 = openFileMenu('file:///C:/Work/demo.txt');
+  const openFolderBtn1 = menu1.find(n => n.props?.['data-testid'] === 'agy-file-open-folder');
+  assert.ok(openFolderBtn1);
+  openFolderBtn1.props.onClick();
+  await flush();
+  assert.deepEqual(nativeReveals, ['file:///C:/Work/demo.txt']);
+  assert.equal(hostCalls.some(c => c.method === 'file.reveal'), false, 'must not spawn host file.reveal when electronNative succeeds');
+
+  // 1b. Open With -> File Explorer (app.id === 'explorer') also uses file.revealUri -> revealInFilePicker without file.openWith
+  const origUseState = p.context.React.useState;
+  const openWithApps = [{ id: 'explorer', label: 'File Explorer', kind: 'system', icon: 'explorer' }];
+  let stateSlot = 0;
+  p.context.React.useState = init => {
+    const idx = stateSlot++;
+    if (idx === 1) return [true, () => {}];
+    if (idx === 2) return [{ left: 100, top: 60 }, () => {}];
+    if (idx === 3) return [openWithApps, () => {}];
+    return origUseState(init);
+  };
+  const menu1b = openFileMenu('file:///C:/Work/explorer-target.txt');
+  p.context.React.useState = origUseState;
+  const explorerBtn = menu1b.find(n => n.props?.['data-testid'] === 'agy-file-open-with-explorer');
+  assert.ok(explorerBtn, 'Open With explorer button should render');
+  explorerBtn.props.onClick();
+  await flush();
+  assert.equal(nativeReveals[nativeReveals.length - 1], 'file:///C:/Work/explorer-target.txt');
+  assert.equal(hostCalls.some(c => c.method === 'file.openWith'), false, 'Open With explorer must not spawn host file.openWith when electronNative succeeds');
+
+  // 2. When electronNative.revealInFilePicker throws, falls back to host file.reveal
+  revealImpl = async () => { throw new Error('ipc failed'); };
+  const menu2 = openFileMenu('file:///C:/Work/demo.txt');
+  menu2.find(n => n.props?.['data-testid'] === 'agy-file-open-folder').props.onClick();
+  await flush();
+  assert.equal(hostCalls.filter(c => c.method === 'file.reveal').length, 1, 'must fall back to host file.reveal when revealInFilePicker throws');
+
+  // 3. When host file.revealUri rejects (missing file), propagates error without calling revealInFilePicker or file.reveal
+  revealImpl = async uri => { nativeReveals.push(uri); };
+  revealUriReply = () => ({ error: '文件或文件夹不存在' });
+  const revealsBeforeMissing = nativeReveals.length;
+  const hostRevealsBeforeMissing = hostCalls.filter(c => c.method === 'file.reveal').length;
+  const menu3 = openFileMenu('file:///C:/Work/missing.txt');
+  menu3.find(n => n.props?.['data-testid'] === 'agy-file-open-folder').props.onClick();
+  await flush();
+  assert.equal(nativeReveals.length, revealsBeforeMissing);
+  assert.equal(hostCalls.filter(c => c.method === 'file.reveal').length, hostRevealsBeforeMissing);
+  assert.ok(toasts.some(t => t.tag === 'agy-file-action-error' && /文件或文件夹不存在/.test(t.message)));
+
+  // 4. SSH window skips electronNative.revealInFilePicker no-op and delegates directly to host file.reveal
+  revealUriReply = req => ({ ok: true, path: 'C:\\Work\\demo.txt', uri: req.uri });
+  p.context.sshRemote = { kind: 'ssh' };
+  const revealsBeforeSsh = nativeReveals.length;
+  const revealUriCountBeforeSsh = hostCalls.filter(c => c.method === 'file.revealUri').length;
+  const menu4 = openFileMenu('file:///remote/demo.txt');
+  menu4.find(n => n.props?.['data-testid'] === 'agy-file-open-folder').props.onClick();
+  await flush();
+  assert.equal(nativeReveals.length, revealsBeforeSsh, 'SSH window must never invoke electronNative.revealInFilePicker no-op');
+  assert.equal(hostCalls.filter(c => c.method === 'file.revealUri').length, revealUriCountBeforeSsh);
+  assert.equal(hostCalls.filter(c => c.method === 'file.reveal').length, hostRevealsBeforeMissing + 1);
+  delete p.context.sshRemote;
+
+  // 5. Windows direct launcher reveal prefers file.revealUri -> revealInFilePicker, falls back to launcher.windowsDirectReveal on error
+  await env.refreshWindowsDirectLauncher();
+  await flush();
+  const winRevealRes = await env.revealWindowsDirectLauncher();
+  assert.equal(winRevealRes.ok, true);
+  assert.equal(winRevealRes.revealed, true);
+  assert.equal(nativeReveals[nativeReveals.length - 1], 'file:///C:/Desktop/Antigravity.lnk');
+  assert.equal(hostCalls.some(c => c.method === 'launcher.windowsDirectReveal'), false);
+
+  revealImpl = async () => { throw new Error('picker error'); };
+  const winFallbackRes = await env.revealWindowsDirectLauncher();
+  assert.equal(winFallbackRes.ok, true);
+  assert.equal(hostCalls.some(c => c.method === 'launcher.windowsDirectReveal'), true);
+  revealImpl = async uri => { nativeReveals.push(uri); };
+
+  // 6. Office preview receives revealFile wired to revealLocalUriViaNative
+  assert.equal(typeof officeCtx?.revealFile, 'function');
+  await officeCtx.revealFile('file:///C:/Work/report.xlsx');
+  assert.equal(nativeReveals[nativeReveals.length - 1], 'file:///C:/Work/report.xlsx');
+
+  // 7. Update banner View release prefers electronNative.openExternal and falls back to window.open on rejection
+  await env.checkForUpdateNotice({ force: true });
+  await flush();
+  const findDom = (node, pred) => {
+    if (!node || typeof node !== 'object') return null;
+    if (pred(node)) return node;
+    for (const c of node.children || []) {
+      const hit = findDom(c, pred);
+      if (hit) return hit;
+    }
+    return null;
+  };
+  const releaseBtn = findDom(p.document.body, n => n.dataset?.testid === 'agy-update-banner-release');
+  assert.ok(releaseBtn);
+  releaseBtn.click();
+  await flush();
+  assert.deepEqual(nativeExternals, ['https://github.com/WhiteBr1ck/agy-powertools/releases/tag/v2.99.0']);
+  assert.equal(windowOpens.length, 0);
+
+  openExternalImpl = async () => { throw new Error('openExternal failed'); };
+  releaseBtn.click();
+  await flush();
+  assert.equal(windowOpens.length, 1);
+  assert.equal(windowOpens[0].url, 'https://github.com/WhiteBr1ck/agy-powertools/releases/tag/v2.99.0');
+
+  p.context.__agyPowertools.dispose();
+});
+
+test('PR #433 polish: defaults include accountPrivacyMode & externalAllowModelOverride, localStorage writes post-RPC only, and banners/toasts mask raw email/alias', async () => {
+  const flush = async () => {
+    await new Promise(r => setImmediate(r));
+    await new Promise(r => setImmediate(r));
+  };
+  const p = page(true);
+  const storage = new Map();
+  const storageWrites = [];
+  const toasts = [];
+  let env = null;
+  let setFailMode = 'none';
+  let currentSettings = { enabled: true, multiAccount: true, autoSwitchAccount: true, accountPrivacyMode: false, language: 'en' };
+  const makeEl = () => {
+    const listeners = new Map();
+    const el = {
+      dataset: {},
+      children: [],
+      style: {},
+      isConnected: true,
+      textContent: '',
+      append(...items) {
+        for (const item of items) {
+          if (item && typeof item === 'object') { item.isConnected = true; this.children.push(item); }
+        }
+      },
+      setAttribute() {},
+      removeAttribute() {},
+      addEventListener(type, fn) { listeners.set(type, fn); },
+      removeEventListener() {},
+      contains: () => false,
+      remove() { this.isConnected = false; }
+    };
+    return el;
+  };
+  p.document.createElement = () => makeEl();
+  p.document.body = makeEl();
+  p.document.head = makeEl();
+  const sidebarNav2 = {
+    isConnected: true,
+    insertBefore(node) { node.isConnected = true; }
+  };
+  p.document.querySelector = sel => (sel === '[data-testid="sidebar-navigation-items"]' ? sidebarNav2 : null);
+  p.context.um = () => payload => { toasts.push(payload); };
+  p.context.React = {
+    createElement: (type, props, ...children) => ({ type, props: props || {}, children: children.flat() }),
+    useEffect: fn => { try { fn(); } catch {} }
+  };
+  p.context.ReactDOM = {
+    createRoot: () => ({
+      render(tree) {
+        if (tree && typeof tree.type === 'function') {
+          try { tree.type({ ...(tree.props || {}), children: tree.children }); } catch {}
+        }
+      },
+      unmount() {}
+    })
+  };
+  p.context.localStorage = {
+    getItem: key => (storage.has(key) ? storage.get(key) : null),
+    setItem: (key, value) => { storageWrites.push([key, value]); storage.set(key, String(value)); }
+  };
+  const intervals = [];
+  p.context.setInterval = (cb, ms) => { intervals.push({ cb, ms }); return intervals.length; };
+  p.context.clearInterval = () => {};
+  let capEmail = 'owner.secret@example.com';
+  p.context.__agyNativeAdapter = {
+    wrap: el => el,
+    installPage: () => true,
+    capabilities: () => ({ email: capEmail, name: 'Secret Owner', model: 'Claude Sonnet' }),
+    startAccountLogin: async () => { capEmail = 'newbie.secret@example.com'; },
+    executionState: () => ({ conversationId: 'conv-priv', status: 1, notFullyIdle: false }),
+    service: () => ({
+      retrieveUserQuotaSummary: async () => ({
+        response: {
+          groups: [
+            { displayName: 'Gemini Models', buckets: [{ bucketId: 'gemini-5h', window: '5h', remainingFraction: 0.9, resetTimeMs: Date.now() + 3600_000 }] },
+            { displayName: 'Claude and GPT models', buckets: [{ bucketId: '3p-5h', window: '5h', remainingFraction: 0, resetTimeMs: Date.now() + 3600_000 }] }
+          ]
+        }
+      })
+    }),
+    dispose() {}
+  };
+  p.context.__agyPanels = e => {
+    env = e;
+    return {
+      Page: () => null,
+      Sidebar: () => null,
+      notify: payload => { toasts.push(payload); },
+      dispose() {}
+    };
+  };
+  p.context.__agyInitialSettings = { ...currentSettings };
+  let switchReplyMode = 'manual';
+  let pendingSwitchSync = false;
+  const mockAccountsList = [
+    { id: 'a1', email: 'owner.secret@example.com', name: 'Secret Owner', hasCredential: true },
+    { id: 'a2', alias: 'Secret VIP Alias', name: 'Alice Hidden', email: 'alice.secret@example.com', hasCredential: true },
+    { id: 'a3', alias: 'Backup Alias', name: 'Bob Hidden', email: 'bob.hidden@corp.io', hasCredential: true }
+  ];
+  p.context.__agyPowertoolsHost = raw => {
+    const req = JSON.parse(raw);
+    queueMicrotask(() => {
+      if (req.method === 'settings.get') {
+        p.context.__agyPowertoolsReceive?.(req.id, { ...currentSettings });
+      } else if (req.method === 'settings.set') {
+        if (setFailMode === 'reject') {
+          p.context.__agyPowertoolsReceive?.(req.id, { error: 'disk full' });
+        } else if (setFailMode === 'ok-false') {
+          p.context.__agyPowertoolsReceive?.(req.id, { ok: false, error: 'validation failed' });
+        } else {
+          currentSettings = { ...currentSettings, ...(req.settings || {}) };
+          p.context.__agyPowertoolsReceive?.(req.id, { ...currentSettings });
+        }
+      } else if (req.method === 'accounts.autoSwitchCandidate') {
+        p.context.__agyPowertoolsReceive?.(req.id, {
+          candidate: mockAccountsList[1],
+          candidates: [mockAccountsList[1], mockAccountsList[2]],
+          cooldownRemainingMs: 0
+        });
+      } else if (req.method === 'accounts.switch') {
+        p.context.__agyPowertoolsReceive?.(req.id, switchReplyMode === 'relaunch'
+          ? {
+              ok: true,
+              relaunching: true,
+              manualRestartRequired: false,
+              accounts: mockAccountsList,
+              account: { id: 'a2', name: 'Alice Hidden', email: 'alice.secret@example.com' }
+            }
+          : {
+              ok: true,
+              relaunching: false,
+              manualRestartRequired: true,
+              accounts: mockAccountsList,
+              account: { id: 'a2', name: 'Alice Hidden', email: 'alice.secret@example.com' }
+            });
+      } else if (req.method === 'accounts.list') {
+        p.context.__agyPowertoolsReceive?.(req.id, {
+          activeId: 'a1',
+          accounts: mockAccountsList,
+          switchPending: pendingSwitchSync
+        });
+      } else if (req.method === 'accounts.prepareAdd') {
+        p.context.__agyPowertoolsReceive?.(req.id, { prevCredHash: 'h1', prevRefreshHash: 'r1' });
+      } else if (req.method === 'accounts.completeAdd') {
+        p.context.__agyPowertoolsReceive?.(req.id, {
+          ok: true,
+          relaunching: false,
+          manualRestartRequired: true,
+          accounts: mockAccountsList,
+          account: { id: 'a4', name: 'Newbie RealName', email: 'newbie.secret@example.com' }
+        });
+      } else if (req.method === 'accounts.syncActive') {
+        p.context.__agyPowertoolsReceive?.(req.id, {
+          activeId: 'a1',
+          accounts: mockAccountsList,
+          switchPending: false,
+          canRecordQuota: true,
+          confirmedQuotaEmail: 'confirmed.secret@example.com'
+        });
+      } else {
+        p.context.__agyPowertoolsReceive?.(req.id, { ok: true, accounts: mockAccountsList });
+      }
+    });
+  };
+  vm.runInContext(source, p.context);
+  await flush();
+
+  // 1. Defaults include accountPrivacyMode and externalAllowModelOverride
+  assert.equal(env.defaults.accountPrivacyMode, false);
+  assert.equal(env.defaults.externalAllowModelOverride, false);
+
+  // 2. Failed settings.set must NOT write agy-powertools-account-privacy to localStorage
+  storageWrites.length = 0;
+  setFailMode = 'reject';
+  await env.change({ accountPrivacyMode: true });
+  assert.equal(storageWrites.filter(([k]) => k === 'agy-powertools-account-privacy').length, 0);
+  assert.equal(env.options().accountPrivacyMode, false);
+
+  setFailMode = 'ok-false';
+  await env.change({ accountPrivacyMode: true });
+  assert.equal(storageWrites.filter(([k]) => k === 'agy-powertools-account-privacy').length, 0);
+  assert.equal(env.options().accountPrivacyMode, false);
+
+  // 3. Successful settings.set writes agy-powertools-account-privacy once post-RPC
+  setFailMode = 'none';
+  await env.change({ accountPrivacyMode: true });
+  assert.equal(env.options().accountPrivacyMode, true);
+  assert.deepEqual(storageWrites.filter(([k]) => k === 'agy-powertools-account-privacy'), [['agy-powertools-account-privacy', '1']]);
+
+  // 4. Auto-switch banner masks raw email and hides raw alias/name in banner text & target picker
+  await env.refreshAccountQuotas();
+  await flush();
+  const collectText = node => {
+    if (!node || typeof node !== 'object') return '';
+    return [node.textContent || '', ...(node.children || []).map(collectText)].join(' ');
+  };
+  const banner = p.document.body.children.find(c => c.dataset?.testid === 'agy-autoswitch-banner' && c.isConnected);
+  assert.ok(banner, 'auto-switch banner should mount');
+  const bannerText = collectText(banner);
+  assert.ok(bannerText.includes('al***@example.com'), `expected masked email in banner: ${bannerText}`);
+  assert.ok(bannerText.includes('bo***@corp.io'), `expected second masked email in banner: ${bannerText}`);
+  assert.equal(bannerText.includes('alice.secret@example.com'), false, 'raw email must not leak in auto-switch banner');
+  assert.equal(bannerText.includes('bob.hidden@corp.io'), false, 'second raw email must not leak in auto-switch banner');
+  assert.equal(bannerText.includes('Secret VIP Alias'), false, 'raw alias must not leak in auto-switch banner');
+  assert.equal(bannerText.includes('Backup Alias'), false, 'second raw alias must not leak in auto-switch banner');
+  assert.equal(bannerText.includes('Alice Hidden'), false, 'raw name must not leak in auto-switch banner');
+
+  // 5. switchAccount (manual + relaunch), checkPendingAccountSwitch, and startAddAccount toasts mask raw email/name
+  toasts.length = 0;
+  switchReplyMode = 'manual';
+  await env.switchAccount('a2');
+  await flush();
+  const switchToast = toasts.find(t => t.tag === 'agy-account-switch');
+  assert.ok(switchToast, 'manual restart switch toast should fire');
+  assert.ok(switchToast.message.includes('al***@example.com'), `expected masked email in switch toast: ${switchToast.message}`);
+  assert.equal(switchToast.message.includes('alice.secret@example.com'), false);
+  assert.equal(switchToast.message.includes('Alice Hidden'), false);
+
+  toasts.length = 0;
+  await env.startAddAccount();
+  await flush();
+  const addToast = toasts.find(t => t.tag === 'agy-account-add');
+  assert.ok(addToast, 'account add toast should fire');
+  assert.ok(addToast.message.includes('ne***@example.com'), `expected masked email in add toast: ${addToast.message}`);
+  assert.equal(addToast.message.includes('newbie.secret@example.com'), false);
+  assert.equal(addToast.message.includes('Newbie RealName'), false);
+
+  // Confirm switch-confirmed toast masks confirmedQuotaEmail
+  toasts.length = 0;
+  pendingSwitchSync = true;
+  await env.loadAccounts();
+  await flush();
+  for (const it of intervals) {
+    if (it.ms === 2000 || it.ms === 4000 || it.ms === 3000) it.cb();
+  }
+  await flush();
+  const confirmedToast = toasts.find(t => t.tag === 'agy-account-switch-confirmed');
+  assert.ok(confirmedToast, 'switch-confirmed toast should fire');
+  assert.ok(confirmedToast.message.includes('co***@example.com'), `expected masked email in confirmed toast: ${confirmedToast.message}`);
+  assert.equal(confirmedToast.message.includes('confirmed.secret@example.com'), false);
+
+  // Relaunching switch toast (notifySwitchRestarting) also masks raw email
+  pendingSwitchSync = false;
+  await env.loadAccounts();
+  await flush();
+  toasts.length = 0;
+  switchReplyMode = 'relaunch';
+  await env.switchAccount('a2');
+  await flush();
+  const relaunchToast = toasts.find(t => t.tag === 'agy-account-switch');
+  assert.ok(relaunchToast, 'relaunch switch toast should fire');
+  assert.ok(relaunchToast.message.includes('al***@example.com'), `expected masked email in relaunch toast: ${relaunchToast.message}`);
+  assert.equal(relaunchToast.message.includes('alice.secret@example.com'), false);
+
+  p.context.__agyPowertools.dispose();
+});

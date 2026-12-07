@@ -75,7 +75,7 @@ export const SERVER_INFO = {
 export const TOOLS = [
   {
     name: 'external_list_workers',
-    description: 'Inspect whether Powertools external subagents (子智能体 (Powertools)) are enabled in Settings, view the user configured default target and permission ceiling, inspect local OpenAI Codex, CodeBuddy CLI, and on-demand Claude Code CLI availability and model catalogs, list Direct-API providers, and check active/recent subagent sessions. Active workers include stillRunning: true and can be awaited with external_worker_run({ sessionId, waitOnly: true }).',
+    description: 'Inspect whether Powertools external subagents (子智能体 (Powertools)) are enabled in Settings, view the user configured default target, effort, allowModelOverride lock state, and permission ceiling, inspect local OpenAI Codex, CodeBuddy CLI, and on-demand Claude Code CLI availability and model catalogs, list Direct-API providers, and check active/recent subagent sessions. When allowModelOverride is false (default), omit target and reasoningEffort on external_ask / external_worker_run because configured settings are locked. Active workers include stillRunning: true and can be awaited with external_worker_run({ sessionId, waitOnly: true }).',
     inputSchema: {
       type: 'object',
       properties: {
@@ -117,13 +117,13 @@ export const TOOLS = [
   },
   {
     name: 'external_ask',
-    description: 'Send a fast single-turn question, code explanation, or second-opinion request to the user configured Direct-API model, Native OpenAI Codex, native Claude Code, or local CodeBuddy CLI target (子智能体 (Powertools)). Returns a disabled notice when external subagents are turned off in Settings.',
+    description: 'Send a fast single-turn question, code explanation, or second-opinion request to the user configured Direct-API model, Native OpenAI Codex, native Claude Code, or local CodeBuddy CLI target (子智能体 (Powertools)). Omit target and reasoningEffort by default to use the user configured Settings; when the user has not enabled model override in Settings, explicit target and reasoningEffort overrides are locked to the user configured settings. Returns a disabled notice when external subagents are turned off in Settings.',
     inputSchema: {
       type: 'object',
       properties: {
         target: {
           type: 'string',
-          description: 'Optional target reference in <providerId>::<model>, codex::default, codex::<exact_slug>, claude::default, claude::<model>, codebuddy::default, codebuddy::<exact_slug>, mod:<adapterId>::default, or mod:<adapterId>::<model> format. Defaults to the user configured externalWorkerTarget.'
+          description: 'Optional target reference in <providerId>::<model>, codex::default, codex::<exact_slug>, claude::default, claude::<model>, codebuddy::default, codebuddy::<exact_slug>, mod:<adapterId>::default, or mod:<adapterId>::<model> format. Omit to use the user configured externalWorkerTarget; when the user has not enabled model override in Settings, explicit target overrides are locked to the configured externalWorkerTarget.'
         },
         prompt: {
           type: 'string',
@@ -135,7 +135,7 @@ export const TOOLS = [
         },
         reasoningEffort: {
           type: 'string',
-          description: 'Optional thinking/reasoning effort override. Codex accepts the selected model supported values; Claude Code accepts low, medium, high, xhigh, and max; CodeBuddy accepts minimal, low, medium, high, xhigh, and max; Custom Providers accept none, low, medium, high, xhigh.'
+          description: 'Optional thinking/reasoning effort override. Omit to use the user configured effort; when the user has not enabled model override in Settings, explicit reasoningEffort overrides are locked to the configured effort. Codex accepts the selected model supported values; Claude Code accepts low, medium, high, xhigh, and max; CodeBuddy accepts minimal, low, medium, high, xhigh, and max; Custom Providers accept none, low, medium, high, xhigh.'
         },
         serviceTier: {
           type: 'string',
@@ -161,13 +161,13 @@ export const TOOLS = [
   },
   {
     name: 'external_worker_run',
-    description: 'Delegate a local-codebase task to a Direct-API, Native OpenAI Codex, native Claude Code, or local CodeBuddy CLI external subagent (子智能体 (Powertools)). Always pass the absolute project cwd on launch or follow-up. For parallel workers, launch each with waitMs: 0 (or async: true) so workers start even when Antigravity dispatches MCP calls serially. After launching them all, pass each returned sessionId with waitOnly: true to await its result, or add waitMs: 0 for a status check. Ordinary calls default to a 120s wait (max 150s). Background workers have a 30-minute default execution timeout (max 60 min). Codex and CodeBuddy default to a 15-minute inactivity watchdog, and Claude Code defaults to 90 seconds. Use idleTimeoutMs to override it. Pass sessionId with a new prompt after completion to continue the session with full history. Permissions respect the user configured ceiling.',
+    description: 'Delegate a local-codebase task to a Direct-API, Native OpenAI Codex, native Claude Code, or local CodeBuddy CLI external subagent (子智能体 (Powertools)). Always pass the absolute project cwd on launch or follow-up. Omit target and reasoningEffort by default to use the user configured Settings; when the user has not enabled model override in Settings, explicit target and reasoningEffort overrides are locked to the user configured settings. For parallel workers, launch each with waitMs: 0 (or async: true) so workers start even when Antigravity dispatches MCP calls serially. After launching them all, pass each returned sessionId with waitOnly: true to await its result, or add waitMs: 0 for a status check. Ordinary calls default to a 120s wait (max 150s). Background workers have a 30-minute default execution timeout (max 60 min). Codex and CodeBuddy default to a 15-minute inactivity watchdog, and Claude Code defaults to 90 seconds. Use idleTimeoutMs to override it. Pass sessionId with a new prompt after completion to continue the session with full history. Permissions respect the user configured ceiling.',
     inputSchema: {
       type: 'object',
       properties: {
         target: {
           type: 'string',
-          description: 'Optional target reference in <providerId>::<model>, codex::default, codex::<exact_slug>, claude::default, claude::<model>, codebuddy::default, codebuddy::<exact_slug>, mod:<adapterId>::default, or mod:<adapterId>::<model> format. Defaults to the user configured externalWorkerTarget.'
+          description: 'Optional target reference in <providerId>::<model>, codex::default, codex::<exact_slug>, claude::default, claude::<model>, codebuddy::default, codebuddy::<exact_slug>, mod:<adapterId>::default, or mod:<adapterId>::<model> format. Omit to use the user configured externalWorkerTarget; when the user has not enabled model override in Settings, explicit target overrides are locked to the configured externalWorkerTarget.'
         },
         prompt: {
           type: 'string',
@@ -196,7 +196,7 @@ export const TOOLS = [
         },
         reasoningEffort: {
           type: 'string',
-          description: 'Optional thinking/reasoning effort override. Codex accepts the selected model supported values; Claude Code accepts low, medium, high, xhigh, and max; CodeBuddy accepts minimal, low, medium, high, xhigh, and max; Custom Providers accept none, low, medium, high, xhigh.'
+          description: 'Optional thinking/reasoning effort override. Omit to use the user configured effort; when the user has not enabled model override in Settings, explicit reasoningEffort overrides are locked to the configured effort. Codex accepts the selected model supported values; Claude Code accepts low, medium, high, xhigh, and max; CodeBuddy accepts minimal, low, medium, high, xhigh, and max; Custom Providers accept none, low, medium, high, xhigh.'
         },
         serviceTier: {
           type: 'string',
