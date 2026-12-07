@@ -568,6 +568,16 @@ test('Powertools sidebar entry and running group mount into sidebar-navigation-i
     ['new-chat', 'plugin-row', 'management', 'sidebar-running-group']
   );
 
+  const otherPluginRow = { id: 'geminya-row', isConnected: true, parentElement: navContainer, nextSibling: null };
+  children.push(otherPluginRow);
+  syncSiblings(children);
+  observerCb?.([{ target: { closest: () => null } }]);
+  scheduled?.();
+  assert.deepEqual(
+    children.map(c => c.id || c.dataset?.agyPowertoolsRoot),
+    ['new-chat', 'plugin-row', 'geminya-row', 'management', 'sidebar-running-group']
+  );
+
   navIdentified = false;
   const stableInserts = insertCount;
   observerCb?.([{ target: { closest: () => null } }]);
