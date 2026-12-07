@@ -362,6 +362,8 @@ test('nativeSource injects __agyFxRate and startNativeIntegration refreshes and 
     stop = startNativeIntegration({
       portFile,
       dataDir,
+      home: dir,
+      env: { ...process.env, ANTIGRAVITY_APP_DATA_DIR: '' },
       fxStore,
       wsl: false,
       onStatus() {},
