@@ -29,6 +29,8 @@
 </p>
 
 > 通过本机调试接口挂载在 Antigravity 2.0 内部，只读解析本地会话数据库与日志文件，不修改客户端安装文件，也不打开外部网页。
+>
+> Fork 说明：本仓库 [alexzhong233/agy-powertools](https://github.com/alexzhong233/agy-powertools) 原先维护的本地 **CodeBuddy CLI** 子智能体改造已归档至 [`archive/codebuddy-subagent`](https://github.com/alexzhong233/agy-powertools/tree/archive/codebuddy-subagent) 分支并停止维护（同类能力现已可通过生态插件接入）。主分支已恢复跟踪上游 [WhiteBr1ck/agy-powertools](https://github.com/WhiteBr1ck/agy-powertools)，用于向主仓提交功能增强 PR。
 
 ---
 
