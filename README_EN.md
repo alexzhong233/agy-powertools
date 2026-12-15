@@ -29,6 +29,8 @@
 </p>
 
 > Attaches to Antigravity 2.0 over the local debugging interface and reads local session databases and logs in read-only mode. It does not modify client installation files or open external web pages.
+>
+> Fork Notice: The legacy local **CodeBuddy CLI** subagent customization previously maintained in [alexzhong233/agy-powertools](https://github.com/alexzhong233/agy-powertools) has been archived to the [`archive/codebuddy-subagent`](https://github.com/alexzhong233/agy-powertools/tree/archive/codebuddy-subagent) branch and is no longer maintained (similar functionality is now available via companion plugins). The main branches now track upstream [WhiteBr1ck/agy-powertools](https://github.com/WhiteBr1ck/agy-powertools) for upstream PR contributions.
 
 ---
 
