@@ -204,6 +204,8 @@ sh ./install.sh
 
 Reinstalar conserva los ajustes guardados y no cierra Antigravity por la fuerza. Reinicia Antigravity cuando termines tu tarea; **Powertools** aparecerá en la barra lateral izquierda. En macOS, abrir la aplicación original reinicia automáticamente una vez con el parámetro de depuración cuando es necesario, o puedes crear una aplicación de inicio directo en `~/Applications/Antigravity (Powertools).app` desde Configuración (si se fija en el Dock, la aplicación original firmada se abre como un icono separado del Dock por la coincidencia de identificador de paquete de macOS; elimina el lanzador en cualquier momento desde **Configuración -> Sistema** o moviéndolo a la Papelera).
 
+Al iniciar por primera vez tras una actualización, Powertools migra la caché de uso de las fuentes activadas a `db-events-cache.sqlite` y `usage-history-cache.sqlite`. Después de cada migración correcta, conserva el archivo JSON original como copia de seguridad con la extensión `*.json.migrated.bak` para sistemas sin SQLite. Si la migración se interrumpe o la carpeta es de solo lectura, Powertools vuelve a intentarlo al iniciar o actualizar los datos. Las bases de datos originales de las conversaciones no cambian.
+
 ### Actualizaciones y desinstalación
 
 - **Actualizaciones dentro de la app**: Abre **Powertools -> Configuración -> Acerca de -> Buscar actualizaciones** y haz clic en **Instalar actualización**. Los paquetes se verifican con SHA-256 y se revierten automáticamente si el inicio falla.
@@ -325,6 +327,71 @@ Las extensiones siguientes son mantenidas y publicadas de forma independiente po
 
 ## Registro de cambios
 
+### v2.21.0-beta.13
+
+**Nuevas funciones**
+- **ai** Ampliar la extracción de contexto de conversación para la predicción de intención y la mejora de prompts, con turnos, límite de caracteres y actividad de herramientas configurables (PR #714)
+- **sidebar** Añadir una opción (desactivada por defecto) para mostrar el nombre del proyecto en el subtítulo de los chats fijados (PR #712)
+- **i18n** Aumentar a 5000 entradas el límite del diccionario de traducción personalizado y registrar un aviso si se trunca (#708, PR #711)
+- **plugins** Añadir Chat Images (galería de imágenes y archivos de la conversación con vista previa y salto al mensaje) al directorio de extensiones comunitarias (PR #703)
+
+**Correcciones**
+- **compat** Mostrar una tarjeta flotante independiente en la esquina inferior derecha de la ventana principal cuando una actualización rompe la compatibilidad, con comprobación, instalación en un clic y diagnóstico plegable (#704, PR #710)
+- **update** Delegar la recuperación fallida del servicio gestionado por el host a un proceso independiente con espera progresiva y límite de reintentos para evitar reinicios repetidos o estados de reversión antiguos (#693, PR #695)
+- **windows** Soportar la elevación de administrador bajo demanda al reiniciar un cliente Antigravity con privilegios elevados (#706, PR #707)
+- **native** Usar siempre lectura por bloques cuando falla la carga local de recursos, exponer la accesibilidad del puerto de depuración en el diagnóstico y omitir proxies de entorno filtrados en peticiones locales (#649)
+- **accounts** Usar lectura de bytes sin procesar en el llavero de Linux cuando falla la decodificación UTF-8 al leer credenciales (#701, PR #705)
+- **accounts** Incluir los grupos de cuota de la cuenta al comprobar la disponibilidad de modelos para evitar errores entre grupos (PR #700)
+- **ui** Detectar los paneles de extensiones complementarias en el panel auxiliar derecho y excluirlos del cambio entre pestañas cercanas para evitar solapamientos (#691, PR #696)
+- **composer** Permitir adjuntar automáticamente texto pegado de hasta 1 MB como archivo `.txt` en ventanas SSH remotas (#713, PR #716)
+- **proxy** Soportar patrones con múltiples comodines `*.` y dominios con punto inicial en las reglas de exclusión de proxy (PR #699)
+- **plugins** Separar el uso de contexto del último turno del acumulado total de la sesión para las extensiones complementarias (#697, PR #698)
+
+### v2.21.0-beta.12
+
+**Nuevas funciones**
+- **ssh** Permite desplegar y ejecutar subagentes externos de extremo a extremo en servidores SSH remotos con confirmación explícita, permiso de solo lectura por defecto, actualización y desinstalación en un clic (PR #644)
+- **ssh** Añade un ajuste local de ruta del cliente SSH visible únicamente en entornos SSH y WSL, excluido de la sincronización entre dispositivos (#672, PR #688)
+- **plugins** Añade Overview Memo (notas locales en el panel lateral de Resumen) al directorio de extensiones comunitarias (PR #643)
+
+**Correcciones**
+- **update** Permite que el sidecar busque e instale automáticamente una actualización compatible de la misma versión mayor si una actualización del cliente rompe la interfaz, con espera ante límites y protección persistente frente a bucles (PR #667)
+- **accounts** Admite importar y exportar el formato unificado de credenciales de Antigravity 2.40+ y adoptar explícitamente la cuenta del sistema tras un cambio externo (#668, PR #669)
+- **accounts** Sincroniza la cuenta de Antigravity seleccionada en Orca tras cambiar de cuenta para evitar que Orca restaure credenciales anteriores al iniciarse (#675, PR #676)
+- **ssh** Lee los recursos de interfaz por bloques en ventanas SSH y WSL2 conservando el error inicial, evitando fallos de montaje por tamaño de mensaje (#672, PR #686)
+- **sidebar** Corrige que el cambio de límite de conversaciones por proyecto no surta efecto y mejora la detección localizada de la barra lateral, restableciendo grupos expandidos al cambiar el límite (#671, PR #674)
+- **composer** Reintenta leer transcripciones diferidas al finalizar un turno para disparar la predicción de intención sin bloquear el foco ni predecir sobre turnos antiguos (#677, PR #687)
+- **subagents** Restaura el reintento automático del campo de tokens en OpenAI, conserva los errores de límite y autenticación con imágenes y corrige la resolución del proxy de Claude (#680, PR #683)
+- **translation** Cancela de inmediato el resto de solicitudes paralelas cuando falla una traducción IA por lotes y contabiliza todas las letras Unicode en los títulos (#681, PR #684)
+- **sync** Corrige el filtrado de carpetas adicionales, el reinicio indebido del enfriamiento de refresco, la carrera al detener el host y la limpieza de carpetas no vacías en Windows (#682, PR #685)
+- **windows** Incluye escritorios redirigidos, carpetas públicas y de inicio al escanear accesos directos de Windows, y al restaurar elimina solo los parámetros añadidos por Powertools (#547, PR #690)
+- **perf** Reutiliza el resultado sin cambios del panel de uso al vencer la caché para evitar reconstrucciones en cascada (#679)
+- **perf** Libera etiquetas de tiempo desconectadas, limita el escaneo del menú de prompts y el plegado automático, y extrae en orden inverso solo los últimos dos turnos para la predicción (#678)
+
+### v2.21.0-beta.11
+
+**Nuevas funciones**
+- **ui** Muestra estadísticas por turno (modelo, tokens, tasa de caché y coste estimado) en el pie de las respuestas de conversaciones secundarias (#657, PR #628)
+
+**Correcciones**
+- **perf** Guarda las cachés de uso y eventos de forma incremental en una base de datos local en lugar de reescribir archivos completos en cada solicitud, con migración automática y copia de respaldo (#658, PR #659)
+- **accounts** Admite el formato unificado de credenciales de Antigravity 2.40+ en entornos locales, SSH y WSL2 (PR #655)
+- **accounts** Detecta los cambios de cuenta locales sin depender de consultas de cuota para evitar mezclar el uso entre cuentas (#632, PR #633)
+- **ui** Deja de abrir automáticamente la capa de Resumen sobre el chat al cambiar de conversación en ventanas estrechas o divididas (#654, PR #664)
+- **ui** Mantiene estables la altura de fila y el estilo del grupo de conversaciones activas y no leídas en la barra lateral al desplazar listas largas (PR #630)
+- **composer** Reutiliza la predicción de intención ya lista al volver a hacer clic en el campo de entrada en lugar de recalcularla (#652)
+- **subagents** Conserva el tamaño de contexto medido al reanudar sesiones largas de subagentes externos para evitar compactaciones innecesarias y acelera las compactaciones grandes con resúmenes en paralelo acotados (#634)
+- **subagents** Conserva el aviso al alcanzar el límite de pasos en subagentes externos y muestra la duración de la ejecución actual al reanudar en lugar del tiempo acumulado (#635, PR #639)
+- **update** Mejora las actualizaciones integradas en Windows conservando el entorno de respaldo, respetando las variables de proxy y ampliando los tiempos de espera de descarga en redes lentas (#626, PR #631)
+- **windows** Corrige fallos en los ganchos de reactivación en segundo plano de Windows y repara automáticamente los antiguos al iniciar (PR #629)
+- **wsl** Abre la carpeta correspondiente en el Explorador de Windows al usar Mostrar en carpeta desde WSL (#650)
+- **ssh** Amplía el tiempo de espera para actualizar estadísticas remotas por SSH y agrupa solicitudes concurrentes duplicadas para reducir errores falsos (#636)
+- **macos** Evita tratar ventanas locales de macOS como sesiones remotas SSH cuando heredan variables SSH del terminal (PR #663)
+- **i18n** Mejora las etiquetas en chino e inglés para distinguir acciones de worktree y conversación, y corrige traducciones de respaldo y formas en plural (PR #641, PR #642)
+
+<details>
+<summary>v2.21.0-beta.10 / v2.20.0</summary>
+
 ### v2.21.0-beta.10
 
 **Correcciones**
@@ -357,9 +424,6 @@ Las extensiones siguientes son mantenidas y publicadas de forma independiente po
 - **i18n** Aplica el diccionario personalizado (`custom-i18n.json`) a los saludos y sugerencias de la pantalla de inicio (#614)
 - **windows** Corrige la detección de procesos cuando el nombre de usuario de Windows incluye caracteres no ASCII o paréntesis (#606, #615)
 - **privacy** Oculta los encabezados de autenticación Basic y las claves secretas de acceso (#570, #571)
-
-<details>
-<summary>v2.21.0-beta.7 / v2.20.0</summary>
 
 ### v2.21.0-beta.7
 

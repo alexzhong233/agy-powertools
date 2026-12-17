@@ -39,6 +39,7 @@ import {
 } from '../lib/external-wakeup.mjs';
 import { atomicWriteFile } from '../lib/atomic-fs.mjs';
 import { MAX_STEER_MESSAGE_CHARS, normalizeCommsQuestionId, normalizeCommsSessionId } from '../lib/external-steering.mjs';
+import { saveWorkerRuntimeEnv } from '../lib/external-worker-store.mjs';
 import { redactSensitiveText } from '../lib/sensitive-text.mjs';
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
@@ -63,8 +64,8 @@ function readPluginVersion() {
   return '2.18.0';
 }
 
-function resolveDataDir() {
-  const fromEnv = (process.env.PLUGIN_DATA || process.env.AGY_POWERTOOLS_DATA_DIR || '').trim();
+export function resolveDataDir() {
+  const fromEnv = (process.env.AGY_POWERTOOLS_DATA_DIR || process.env.PLUGIN_DATA || '').trim();
   if (fromEnv) return fromEnv;
   return join(homedir(), '.gemini', 'antigravity', 'plugin_data', 'agy-powertools');
 }
@@ -489,9 +490,10 @@ function formatYieldMessage(wakeInfo = null) {
 function buildStillRunningPayload(sessionId, worker = null, job = null, wakeInfo = null) {
   const serviceTier = normalizeOptionalServiceTier(worker?.serviceTier);
   const nowTs = Date.now();
-  const startedAt = Number(worker?.startedAt) || Number(job?.startedAt) || nowTs;
+  const runStartedAt = Number(worker?.runStartedAt);
+  const startedAt = runStartedAt || Number(job?.startedAt) || Number(worker?.startedAt) || nowTs;
   const elapsedMs = Math.max(0, nowTs - startedAt);
-  const durationMs = Math.max(Number(worker?.durationMs) || 0, elapsedMs);
+  const durationMs = runStartedAt ? elapsedMs : Math.max(Number(worker?.durationMs) || 0, elapsedMs);
   const target = worker?.target || job?.target || '';
   const backend = worker?.backend || inferNativeBackend(target, sessionId);
   const effectiveRunId = worker?.runId || job?.runId || '';
@@ -2280,6 +2282,7 @@ async function settleWithin(promise, timeoutMs) {
 
 function startStdioServer() {
   const serverDataDir = resolveDataDir();
+  saveWorkerRuntimeEnv(serverDataDir, process.env);
   const server = createExternalAgentMcpServer({
     dataDir: serverDataDir
   });

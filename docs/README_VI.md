@@ -204,6 +204,8 @@ sh ./install.sh
 
 Cài đặt lại giữ nguyên cấu hình đã lưu và không đóng cưỡng bức Antigravity. Sau khi xong việc, hãy khởi động lại Antigravity; mục **Powertools** sẽ xuất hiện ở thanh bên trái. Trên macOS, mở ứng dụng gốc sẽ tự khởi chạy lại một lần kèm cờ gỡ lỗi khi cần, hoặc bạn có thể tạo ứng dụng khởi chạy trực tiếp tại `~/Applications/Antigravity (Powertools).app` trong Cài đặt (nếu ghim lên Dock, ứng dụng gốc có chữ ký sẽ mở thành một biểu tượng Dock riêng do cơ chế khớp Bundle ID của macOS; bạn có thể xóa trình khởi chạy bất kỳ lúc nào trong **Cài đặt -> Hệ thống** hoặc kéo vào Thùng rác).
 
+Ở lần khởi động đầu tiên sau khi cập nhật, Powertools chuyển bộ nhớ đệm thống kê sử dụng của các nguồn đã bật sang `db-events-cache.sqlite` và `usage-history-cache.sqlite`. Sau khi chuyển thành công từng tệp, Powertools giữ lại tệp JSON gốc dưới dạng `*.json.migrated.bak` để các hệ thống không hỗ trợ SQLite có thể đọc được. Nếu quá trình bị gián đoạn hoặc thư mục ở chế độ chỉ đọc, Powertools sẽ thử lại khi khởi động hoặc làm mới dữ liệu. Cơ sở dữ liệu hội thoại gốc không thay đổi.
+
 ### Cập nhật và gỡ cài đặt
 
 - **Cập nhật trong ứng dụng**: Vào **Powertools -> Cài đặt -> Giới thiệu -> Kiểm tra cập nhật** rồi nhấn **Cài đặt bản cập nhật**. Gói cập nhật được kiểm tra SHA-256 và tự động hoàn tác nếu khởi động gặp lỗi.
@@ -325,6 +327,71 @@ Các tiện ích dưới đây do tác giả cộng đồng duy trì và phát h
 
 ## Lịch sử phiên bản
 
+### v2.21.0-beta.13
+
+**Tính năng mới**
+- **ai** Mở rộng trích xuất ngữ cảnh hội thoại cho dự đoán ý định và tối ưu câu lệnh, hỗ trợ tùy chỉnh số lượt, giới hạn ký tự và hoạt động công cụ (PR #714)
+- **sidebar** Thêm tùy chọn (mặc định tắt) hiển thị tên dự án ở dòng phụ của cuộc trò chuyện đã ghim (PR #712)
+- **i18n** Nâng giới hạn từ điển dịch tùy chỉnh lên 5000 mục và ghi cảnh báo khi bị cắt bớt (#708, PR #711)
+- **plugins** Thêm Chat Images (tường ảnh và tệp trong cuộc trò chuyện kèm xem trước và nhảy tới tin nhắn) vào danh mục tiện ích đồng hành cộng đồng (PR #703)
+
+**Sửa lỗi**
+- **compat** Hiển thị thẻ thông báo độc lập ở góc dưới bên phải cửa sổ chính khi bản cập nhật gây mất tương thích, hỗ trợ kiểm tra, cài đặt một chạm và chi tiết chẩn đoán thu gọn được (#704, PR #710)
+- **update** Chuyển việc khôi phục dịch vụ nền do máy chủ quản lý khi cập nhật lỗi sang tiến trình tách biệt có giãn cách và giới hạn số lần thử, tránh khởi chạy lặp lại hoặc nhầm trạng thái hoàn tác cũ (#693, PR #695)
+- **windows** Hỗ trợ nâng quyền quản trị theo yêu cầu khi khởi động lại ứng dụng Antigravity đang chạy với quyền quản trị (#706, PR #707)
+- **native** Luôn chuyển sang đọc phân mảnh khi đọc trực tiếp tài nguyên giao diện cục bộ thất bại, bổ sung trạng thái kết nối cổng gỡ lỗi trong chẩn đoán và bỏ qua proxy biến môi trường rò rỉ trên kết nối cục bộ (#649)
+- **accounts** Tự động chuyển sang đọc byte thô trên chuỗi khóa Linux khi giải mã UTF-8 gặp lỗi lúc tra cứu thông tin đăng nhập (#701, PR #705)
+- **accounts** Truyền nhóm hạn mức của tài khoản khi kiểm tra khả năng hỗ trợ mô hình để tránh nhận định sai giữa các nhóm (PR #700)
+- **ui** Nhận diện bảng điều khiển tiện ích đồng hành ở khung phụ bên phải và loại khỏi danh sách chuyển tab lân cận để tránh che khuất ngoài ý muốn (#691, PR #696)
+- **composer** Cho phép tự động đính kèm văn bản dán tối đa 1 MB thành tệp `.txt` trong cửa sổ SSH từ xa (#713, PR #716)
+- **proxy** Hỗ trợ mẫu nhiều ký tự đại diện `*.` và tên miền bắt đầu bằng dấu chấm trong quy tắc bỏ qua proxy (PR #699)
+- **plugins** Tách riêng dung lượng ngữ cảnh của lượt gần nhất khỏi tổng tích lũy cả phiên cho các tiện ích đồng hành (#697, PR #698)
+
+### v2.21.0-beta.12
+
+**Tính năng mới**
+- **ssh** Hỗ trợ triển khai và chạy tác tử phụ bên ngoài trọn gói trên máy chủ SSH từ xa với hộp thoại xác nhận rõ ràng, quyền mặc định chỉ đọc, đồng bộ cập nhật và gỡ bỏ một chạm (PR #644)
+- **ssh** Thêm tùy chọn đường dẫn ứng dụng SSH cục bộ chỉ hiển thị trong môi trường SSH và WSL, mặc định tự động dò tìm và không đồng bộ sang thiết bị khác (#672, PR #688)
+- **plugins** Thêm Overview Memo (ghi chú cục bộ trên bảng Tổng quan) vào danh mục tiện ích cộng đồng (PR #643)
+
+**Sửa lỗi**
+- **update** Khi nâng cấp ứng dụng làm hỏng giao diện do không tương thích, tiến trình nền có thể tự kiểm tra và cài bản sửa lỗi cùng phiên bản chính, kèm cơ chế chờ khi bị giới hạn và chống vòng lặp hoàn tác (PR #667)
+- **accounts** Hỗ trợ nhập xuất định dạng thông tin đăng nhập hợp nhất từ Antigravity 2.40+ và cho phép xác nhận tiếp nhận tài khoản hệ thống hiện tại sau khi công cụ bên ngoài chuyển tài khoản (#668, PR #669)
+- **accounts** Đồng bộ tài khoản Antigravity được chọn trong Orca sau khi chuyển đổi để Orca không khôi phục ngược thông tin đăng nhập cũ khi khởi chạy (#675, PR #676)
+- **ssh** Tải tài nguyên giao diện theo từng khối trên cửa sổ SSH và WSL2 đồng thời giữ lại lỗi ban đầu, khắc phục lỗi không gắn được giao diện do vượt giới hạn kích thước (#672, PR #686)
+- **sidebar** Sửa lỗi thay đổi số hội thoại hiển thị mặc định của dự án không có tác dụng và lỗi định vị thanh bên đã bản địa hóa, tự thu gọn nhóm đã mở khi đổi giới hạn (#671, PR #674)
+- **composer** Thử lại khi nhật ký hội thoại ghi chậm sau lúc trả lời xong để dự đoán ý định kích hoạt ổn định mà không chặn bấm chọn ô nhập hay dùng nhầm lượt cũ (#677, PR #687)
+- **subagents** Khôi phục thử lại trường token đầu ra của OpenAI, giữ nguyên lỗi giới hạn tốc độ và xác thực khi có ảnh, đồng thời sửa logic proxy của Claude (#680, PR #683)
+- **translation** Hủy ngay các yêu cầu song song còn lại khi một tác vụ dịch tóm tắt AI theo lô gặp lỗi và đếm đầy đủ chữ cái Unicode trong tiêu đề (#681, PR #684)
+- **sync** Sửa lỗi lọc thư mục bổ sung khi đồng bộ đa thiết bị, đặt lại sai thời gian chờ làm mới, xung đột lúc dừng tiến trình và dọn thư mục không rỗng trên Windows (#682, PR #685)
+- **windows** Mở rộng quét lối tắt Windows sang màn hình nền chuyển hướng, thư mục công cộng và khởi động cùng hệ thống; khi khôi phục chỉ gỡ tham số do Powertools thêm vào (#547, PR #690)
+- **perf** Tái sử dụng kết quả thống kê cũ khi bộ nhớ đệm hết hạn mà dữ liệu không đổi, tránh dựng lại hàng loạt bộ nhớ đệm phía sau (#679)
+- **perf** Giải phóng nhãn thời gian đã gỡ khỏi trang, thu hẹp phạm vi quét menu lời nhắc và tự động thu gọn, đồng thời đọc ngược hai lượt gần nhất cho dự đoán ý định (#678)
+
+### v2.21.0-beta.11
+
+**Tính năng mới**
+- **ui** Hiển thị thống kê cuối mỗi lượt trả lời (mô hình, token, tỷ lệ bộ nhớ đệm và chi phí ước tính) trong hội thoại phụ (#657, PR #628)
+
+**Sửa lỗi**
+- **perf** Chuyển bộ nhớ đệm mức sử dụng và sự kiện sang lưu tăng dần bằng cơ sở dữ liệu cục bộ thay vì ghi lại toàn bộ tệp sau mỗi yêu cầu mới, tự động chuyển đổi và giữ bản sao lưu tệp cũ (#658, PR #659)
+- **accounts** Hỗ trợ định dạng thông tin đăng nhập hợp nhất từ Antigravity 2.40 trở lên cho môi trường cục bộ, SSH và WSL2 (PR #655)
+- **accounts** Nhận biết chuyển đổi tài khoản cục bộ mà không cần dựa vào yêu cầu làm mới hạn mức, tránh ghi nhầm mức sử dụng giữa các tài khoản (#632, PR #633)
+- **ui** Không còn tự động bật lớp phủ Tổng quan che nội dung trò chuyện khi chuyển hội thoại trong cửa sổ hẹp hoặc chia đôi (#654, PR #664)
+- **ui** Giữ ổn định chiều cao dòng và kiểu hiển thị cho nhóm đang chạy và chưa đọc ở thanh bên khi cuộn danh sách hội thoại dài (PR #630)
+- **composer** Giữ nguyên dự đoán ý định đã sẵn sàng khi bấm lại vào ô nhập thay vì tính lại và ghi đè (#652)
+- **subagents** Giữ lại kích thước ngữ cảnh đã đo khi tiếp tục phiên tác tử phụ bên ngoài dài để tránh nén nhầm, đồng thời tăng tốc nén ngữ cảnh lớn bằng xử lý song song có giới hạn (#634)
+- **subagents** Giữ thông báo khi tác tử phụ bên ngoài chạm giới hạn số bước và hiển thị thời lượng lượt chạy hiện tại thay vì tổng thời gian phiên khi tiếp tục (#635, PR #639)
+- **update** Cải thiện độ ổn định cập nhật trong ứng dụng trên Windows nhờ giữ cơ chế môi trường dự phòng, đọc biến môi trường proxy và kéo dài thời gian chờ tải trên mạng chậm (#626, PR #631)
+- **windows** Sửa lỗi móc đánh thức nền trên Windows và tự động khôi phục móc cũ khi khởi động (PR #629)
+- **wsl** Mở đúng thư mục tương ứng trong Windows File Explorer khi chọn mở thư mục chứa tệp từ môi trường WSL (#650)
+- **ssh** Kéo dài thời gian chờ làm mới thống kê SSH từ xa và gộp các yêu cầu trùng lặp chạy đồng thời để giảm báo lỗi sai (#636)
+- **macos** Tránh nhận nhầm cửa sổ macOS cục bộ là phiên SSH từ xa khi thừa hưởng biến môi trường SSH từ terminal (PR #663)
+- **i18n** Tinh chỉnh nhãn giao diện tiếng Trung và tiếng Anh để phân biệt rõ thao tác worktree và hội thoại, đồng thời sửa lỗi bản dịch dự phòng và số ít số nhiều (PR #641, PR #642)
+
+<details>
+<summary>v2.21.0-beta.10 / v2.20.0</summary>
+
 ### v2.21.0-beta.10
 
 **Sửa lỗi**
@@ -357,9 +424,6 @@ Các tiện ích dưới đây do tác giả cộng đồng duy trì và phát h
 - **i18n** Áp dụng từ điển tùy chỉnh (`custom-i18n.json`) cho lời chào và gợi ý trên màn hình chính (#614)
 - **windows** Sửa lỗi phát hiện tiến trình khi tên người dùng Windows chứa ký tự không phải ASCII hoặc dấu ngoặc (#606, #615)
 - **privacy** Che giấu thêm tiêu đề xác thực Basic và khóa truy cập bí mật (#570, #571)
-
-<details>
-<summary>v2.21.0-beta.7 / v2.20.0</summary>
 
 ### v2.21.0-beta.7
 

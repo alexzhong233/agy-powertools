@@ -36,6 +36,7 @@ import {
   parseExternalTarget,
   readActiveConversationContext,
   readExternalSubagentSettings,
+  resolveEffectiveAppDataDir,
   resolveEffectivePermission,
   resolveParentConversationId,
   resolveSafeWorkspacePath,
@@ -59,6 +60,16 @@ function makeTempDir(prefix = 'agy-ext-test-') {
     clean: () => rmSync(dir, { recursive: true, force: true })
   };
 }
+
+test('standalone SSH data directory resolves Antigravity app data when app data env is absent', () => {
+  const home = '/tmp/agy-remote-home';
+  assert.equal(resolveEffectiveAppDataDir({
+    dataDir: join(home, '.local', 'share', 'agy-powertools-data'),
+    home,
+    env: {},
+    appDataDir: ''
+  }), join(home, '.gemini', 'antigravity'));
+});
 
 // Small decodable image fixtures.
 const PNG_FIXTURE = Buffer.from(
@@ -367,7 +378,7 @@ test('workspace sandbox enforces containment, glob_files, bounded read_file, acc
     assert.equal(gitBlocked.ok, false);
     assert.equal(gitBlocked.code, 'blocked-path');
 
-    // workspace-exec scrubs sensitive env vars, runs shell commands safely without shell:true, and blocks destructive commands
+    // workspace-exec scrubs sensitive env vars, runs shell commands safely without a command shell, and blocks destructive commands
     const prevOpenAi = process.env.OPENAI_API_KEY;
     const prevAws = process.env.AWS_SECRET_ACCESS_KEY;
     process.env.OPENAI_API_KEY = 'sk-should-not-leak';
@@ -637,6 +648,271 @@ test('runDirectWorker forwards read_file images to the next model turn while per
     tmp.clean();
   }
 });
+
+function makeDirectImageFailureFixture(t) {
+  const tmp = makeTempDir('agy-direct-image-failure-');
+  t.after(tmp.clean);
+  const dataDir = join(tmp.dir, 'data');
+  const cwd = join(tmp.dir, 'ws');
+  mkdirSync(dataDir, { recursive: true });
+  mkdirSync(cwd, { recursive: true });
+  writeFileSync(join(cwd, 'shot.png'), PNG_WORKER_FIXTURE);
+  const provider = {
+    id: 'prov_img',
+    name: 'IMG',
+    protocol: 'openai',
+    baseUrl: 'https://api.example.com/v1',
+    apiKey: 'sk-img',
+    models: ['gpt-6.2-astra']
+  };
+  const providerStore = {
+    list: () => [provider],
+    get: id => (id === provider.id ? provider : null),
+    resolveModel: ref => {
+      const [pid, model] = String(ref || '').split('::');
+      if (pid !== provider.id) return { ok: false, code: 'provider-not-found', error: 'Not found' };
+      return {
+        ok: true,
+        provider: { id: provider.id, name: provider.name, protocol: provider.protocol },
+        protocol: provider.protocol,
+        baseUrl: provider.baseUrl,
+        apiKey: provider.apiKey,
+        model
+      };
+    },
+    resolveModelAsync: async ref => providerStore.resolveModel(ref)
+  };
+  return { dataDir, cwd, providerStore };
+}
+
+function makeImageHistoryModelFn(fail) {
+  let calls = 0;
+  let sawImage = false;
+  const fn = async ({ messages }) => {
+    calls += 1;
+    if (calls === 1) {
+      return {
+        ok: true,
+        thinking: '',
+        text: 'Reading the screenshot.',
+        toolCalls: [{ id: 'tc_img_failure', name: 'read_file', arguments: { path: 'shot.png' } }],
+        usage: { inputTokens: 100, outputTokens: 10, cachedInputTokens: 0 }
+      };
+    }
+    sawImage = sawImage
+      || messages.some(msg => Array.isArray(msg.images) && msg.images.some(img => img && img.data));
+    return typeof fail === 'function' ? fail(calls - 1) : fail;
+  };
+  return {
+    fn,
+    get calls() { return calls; },
+    get sawImage() { return sawImage; }
+  };
+}
+
+test('runDirectWorker adds the image compatibility hint only to 400/415/422 payload rejections and preserves metadata', async t => {
+  for (const status of [400, 415, 422]) {
+    const fixture = makeDirectImageFailureFixture(t);
+    const providerCause = new Error(`provider rejected ${status}`);
+    const originalMessage = `HTTP ${status}: image payload format rejected`;
+    const mock = makeImageHistoryModelFn({
+      ok: false,
+      code: 'http-error',
+      status,
+      providerCode: 'invalid_image_payload',
+      providerParam: 'messages',
+      retryAfterMs: 125,
+      transportCode: 'ECONNRESET',
+      error: originalMessage,
+      cause: providerCause
+    });
+    let caught;
+    try {
+      await runDirectWorker({
+        target: 'prov_img::gpt-6.2-astra',
+        prompt: 'Inspect shot.png',
+        cwd: fixture.cwd,
+        permission: 'read-only',
+        dataDir: fixture.dataDir,
+        providerStore: fixture.providerStore,
+        completeAgentTurnFn: mock.fn,
+        enableProviderWebSearch: false
+      });
+    } catch (err) {
+      caught = err;
+    }
+    assert.ok(caught, `expected HTTP ${status} to fail`);
+    assert.equal(mock.calls, 2);
+    assert.equal(mock.sawImage, true);
+    assert.equal(caught.code, 'http-error');
+    assert.equal(caught.status, status);
+    assert.equal(caught.providerCode, 'invalid_image_payload');
+    assert.equal(caught.providerParam, 'messages');
+    assert.equal(caught.retryAfterMs, 125);
+    assert.equal(caught.transportCode, 'ECONNRESET');
+    assert.ok(caught.message.includes(originalMessage));
+    assert.ok(caught.message.includes(
+      'The model request with image attachments failed. Check that the model supports image input and the selected format.'
+    ));
+    assert.equal(caught.cause?.code, 'http-error');
+    assert.equal(caught.cause?.status, status);
+    assert.equal(caught.cause?.message, originalMessage);
+    assert.equal(caught.cause?.cause, providerCause);
+  }
+});
+
+test('runDirectWorker rethrows non-payload image-history errors unchanged', async t => {
+  const cases = [
+    {
+      name: 'HTTP 429 rate limit',
+      failure: {
+        ok: false, code: 'http-error', status: 429, providerCode: 'rate_limit_exceeded',
+        error: 'HTTP 429: Too Many Requests', retryAfterMs: 0
+      },
+      expected: { code: 'http-error', status: 429, providerCode: 'rate_limit_exceeded', calls: 4 }
+    },
+    {
+      name: 'HTTP 503 overloaded',
+      failure: {
+        ok: false, code: 'http-error', status: 503,
+        error: 'HTTP 503: Service Unavailable', retryAfterMs: 0
+      },
+      expected: { code: 'http-error', status: 503, calls: 4 }
+    },
+    {
+      name: 'HTTP 401 unauthorized',
+      failure: {
+        ok: false, code: 'http-error', status: 401,
+        error: 'HTTP 401: Unauthorized'
+      },
+      expected: { code: 'http-error', status: 401, calls: 2 }
+    },
+    {
+      name: 'HTTP 500 server error',
+      failure: {
+        ok: false, code: 'http-error', status: 500,
+        error: 'HTTP 500: Internal Server Error', retryAfterMs: 0
+      },
+      expected: { code: 'http-error', status: 500, calls: 4 }
+    },
+    {
+      name: 'timeout',
+      failure: {
+        ok: false, code: 'TIMEOUT', name: 'TimeoutError', status: 400,
+        error: 'HTTP 400: request timed out'
+      },
+      extra: { timeoutMs: 10_000 },
+      expected: { code: 'TIMEOUT', name: 'TimeoutError', status: 400, calls: 2 }
+    },
+    {
+      name: 'output parameter rejection',
+      failure: {
+        ok: false, code: 'http-error', status: 400, providerCode: 'unsupported_parameter',
+        providerParam: 'max_tokens', error: 'HTTP 400: Unsupported parameter: max_tokens'
+      },
+      expected: { code: 'http-error', status: 400, providerCode: 'unsupported_parameter', providerParam: 'max_tokens', calls: 2 }
+    },
+    {
+      name: 'malformed tool call',
+      failure: {
+        ok: false, code: 'http-error', status: 400, providerCode: 'tool_use_failed',
+        error: 'HTTP 400: Failed to call a function.', retryAfterMs: 0
+      },
+      expected: { code: 'http-error', status: 400, providerCode: 'tool_use_failed', calls: 4 }
+    },
+    {
+      name: 'abort',
+      failure: () => {
+        const err = new Error('HTTP 400: request aborted');
+        err.code = 'ABORT_ERR';
+        err.name = 'AbortError';
+        err.status = 400;
+        throw err;
+      },
+      expected: { code: 'ABORT_ERR', name: 'AbortError', status: 400, calls: 2 }
+    }
+  ];
+  for (const testCase of cases) {
+    const fixture = makeDirectImageFailureFixture(t);
+    const mock = makeImageHistoryModelFn(testCase.failure);
+    let caught;
+    try {
+      await runDirectWorker({
+        target: 'prov_img::gpt-6.2-astra',
+        prompt: 'Inspect shot.png',
+        cwd: fixture.cwd,
+        permission: 'read-only',
+        dataDir: fixture.dataDir,
+        providerStore: fixture.providerStore,
+        completeAgentTurnFn: mock.fn,
+        enableProviderWebSearch: false,
+        ...(testCase.extra || {})
+      });
+    } catch (err) {
+      caught = err;
+    }
+    assert.ok(caught, `${testCase.name}: expected failure`);
+    assert.equal(mock.calls, testCase.expected.calls, testCase.name);
+    assert.equal(mock.sawImage, true, `${testCase.name}: image should be in message history`);
+    assert.equal(caught.code, testCase.expected.code, testCase.name);
+    if (testCase.expected.name) assert.equal(caught.name, testCase.expected.name, testCase.name);
+    if (testCase.expected.status !== undefined) assert.equal(caught.status, testCase.expected.status, testCase.name);
+    if (testCase.expected.providerCode !== undefined) {
+      assert.equal(caught.providerCode, testCase.expected.providerCode, testCase.name);
+    }
+    if (testCase.expected.providerParam !== undefined) {
+      assert.equal(caught.providerParam, testCase.expected.providerParam, testCase.name);
+    }
+    const originalMessage = typeof testCase.failure === 'function'
+      ? 'HTTP 400: request aborted'
+      : testCase.failure.error;
+    assert.equal(caught.message, originalMessage, testCase.name);
+    assert.doesNotMatch(caught.message, /image attachments failed|supports image input/i, testCase.name);
+  }
+});
+
+for (const status of [429, 503]) {
+  test(`runWorker keeps HTTP ${status} image-history errors and records target cooldown`, async t => {
+    const fixture = makeDirectImageFailureFixture(t);
+    writeFileSync(join(fixture.dataDir, 'settings.json'), JSON.stringify({
+      enabled: true,
+      externalSubagents: true,
+      externalWorkerTarget: 'prov_img::gpt-6.2-astra',
+      externalPermission: 'read-only'
+    }));
+    const originalMessage = status === 429 ? 'HTTP 429: Too Many Requests' : 'HTTP 503: Service Unavailable';
+    const mock = makeImageHistoryModelFn({
+      ok: false,
+      code: 'http-error',
+      status,
+      error: originalMessage,
+      retryAfterMs: 0
+    });
+    const service = createExternalAgentService({
+      dataDir: fixture.dataDir,
+      providerStore: fixture.providerStore,
+      completeAgentTurnFn: mock.fn
+    });
+    const result = await service.runWorker({
+      prompt: 'Inspect shot.png',
+      cwd: fixture.cwd,
+      enableProviderWebSearch: false
+    });
+    assert.equal(result.ok, false);
+    assert.equal(result.code, 'http-error');
+    assert.equal(result.error, originalMessage);
+    assert.doesNotMatch(result.error, /image attachments failed|supports image input/i);
+    assert.equal(mock.calls, 4);
+    assert.equal(mock.sawImage, true);
+    const cooling = await service.ask({
+      target: 'prov_img::gpt-6.2-astra',
+      prompt: 'After rate limit',
+      ignoreDisabled: true
+    });
+    assert.equal(cooling.ok, false);
+    assert.equal(cooling.code, 'cooldown');
+  });
+}
 
 test('workspace search preserves regex matches, rejects oversized patterns, and handles cancellation and deadlines', async t => {
   const workspaceRoot = mkdtempSync(join(tmpdir(), 'agy-workspace-search-'));
@@ -3733,6 +4009,21 @@ test('Direct API workers run past 32 steps by default with unbounded progress', 
   assert.equal(service.getSessionDetail({ sessionId: result.sessionId }).session.maxSteps, 0);
 });
 
+test('Direct API workers keep the step-limit notice when the last step has text and tool calls', async t => {
+  const { cwd, service } = makeDirectWorkerFixture(t, {
+    completeAgentTurnFn: async () => ({
+      text: 'I found a timing issue, checking where it starts.',
+      toolCalls: [{ name: 'list_dir', arguments: { path: '.' } }]
+    })
+  });
+  const result = await service.runWorker({ prompt: 'Review the timing code', cwd, maxSteps: 2 });
+
+  assert.equal(result.ok, true, result.error);
+  assert.equal(result.truncatedByMaxSteps, true);
+  assert.match(result.text, /I found a timing issue/);
+  assert.match(result.text, /Reached maximum step limit \(2\) before final completion\./);
+});
+
 test('Direct API workers stop after five identical all-failing tool steps', async t => {
   let modelTurns = 0;
   const { cwd, service, readSession } = makeDirectWorkerFixture(t, {
@@ -5937,7 +6228,17 @@ test('Issue #496: dead host external workers reconcile to disk, unblock abort/cl
     // 4. Reused process.pid (without live in-process controller) reconciles cleanly and unblocks deleteSession / continueWorker
     const reusedPidId = 'codex_reused_self_pid';
     writeZombie(reusedPidId, { pid: process.pid });
-    const continued = await service.continueWorker({ sessionId: reusedPidId, prompt: 'Continue after crash', cwd: ws });
+    let started;
+    const continued = await service.continueWorker({
+      sessionId: reusedPidId, prompt: 'Continue after crash', cwd: ws,
+      onRunStarted(identity) {
+        const stale = service.markSessionError({ sessionId: reusedPidId, runId: 'run_previous' });
+        started = { identity, stale, active: service.getWorkerStatus({ sessionId: reusedPidId }).active };
+      }
+    });
+    assert.deepEqual(started.identity, { sessionId: reusedPidId, runId: continued.runId });
+    assert.equal(started.stale.code, 'run-mismatch');
+    assert.ok(started.active.some(record => record.runId === continued.runId));
     assert.equal(continued.ok, true, continued.error);
     assert.equal(continued.status, 'completed');
     assert.equal(service.getSessionDetail({ sessionId: reusedPidId }).session.runId, continued.runId);
@@ -6017,4 +6318,315 @@ test('dead host reconciliation skips unsafe IDs in both legacy worker lists befo
   assert.deepEqual(readdirSync(liveDir), [`${validId}.json`]);
   assert.deepEqual(readdirSync(sessionsDir), []);
   assert.deepEqual(readdirSync(workersDir).sort(), ['live-status', 'live-status.json', 'sessions']);
+});
+
+test('direct worker restores measured input from disk and charges only subsequent growth', async t => {
+  const { dir, clean } = makeTempDir();
+  t.after(clean);
+  const sessionId = 'ext_measurement1234';
+  const read = () => JSON.parse(readFileSync(join(dir, 'external-workers', 'sessions', `${sessionId}.json`)));
+  let summaries = 0;
+  let calls = 0;
+  let overflow = false;
+  const run = (resumeSession, prompt, contextWindow = 1_000_000) => runDirectWorker({
+    dataDir: dir, cwd: dir, target: 'fixture::large', sessionId, resumeSession, prompt, contextWindow,
+    resolvedProvider: { ok: true, model: 'large', protocol: 'openai', baseUrl: 'https://fixture.example' },
+    summarizeFn: async () => { summaries++; return 'History'; },
+    completeAgentTurnFn: async () => {
+      calls++;
+      if (overflow) {
+        overflow = false;
+        throw Object.assign(new Error('input too long'), { status: 400 });
+      }
+      return { text: 'done', usage: { inputTokens: 560_000, outputTokens: 2 } };
+    }
+  });
+  const messages = [{ role: 'user', content: 'start' }, ...['x'.repeat(2_150_000), 'recent', 'latest']
+    .map(content => ({ role: 'assistant', content }))];
+  await run({ messages }, 'measure', 2_000_000);
+  const saved = read();
+  const baseline = saved.contextMeasurement;
+  assert.equal(baseline.tokens, 560_000);
+  assert.ok(baseline.raw >= 860_000 && baseline.raw < 880_000);
+  assert.equal(baseline.count, saved.messages.length - 1);
+  assert.equal(baseline.model, 'large');
+  assert.equal(baseline.protocol, 'openai');
+  await run(saved, 'continue');
+  assert.equal(summaries, 0);
+  assert.equal(calls, 2);
+  await run(saved, 'z'.repeat(800_000));
+  assert.ok(summaries > 0 && summaries < 30);
+  assert.ok(read().compactions[0].beforeTokens >= 880_000);
+  assert.equal(read().contextMeasurement.revision, 1);
+  overflow = true;
+  await run(saved, 'provider rejects');
+  assert.equal(calls, 5);
+  assert.equal(read().compactions[0].reason, 'overflow');
+});
+
+test('runCompanionWorker resume preserves prior contextWindow across zero-usage init, failure, abort, and runtime maxTokens updates', async t => {
+  const tmp = makeTempDir('agy-ext-companion-resume-ctx-');
+  t.after(tmp.clean);
+
+  const dataDir = join(tmp.dir, 'data');
+  const pluginsDir = join(tmp.dir, 'plugins');
+  const workspaceDir = join(tmp.dir, 'workspace');
+  const modDir = join(pluginsDir, 'agy-powertools-mods-pi-ctx');
+  mkdirSync(dataDir, { recursive: true });
+  mkdirSync(modDir, { recursive: true });
+  mkdirSync(workspaceDir, { recursive: true });
+
+  writeFileSync(join(modDir, 'plugin.json'), JSON.stringify({
+    name: 'agy-powertools-mods-pi-ctx',
+    displayName: 'Pi Context Fixture',
+    version: '1.0.0',
+    author: 'tester',
+    description: 'Fixture companion mod for contextWindow resume preservation'
+  }), 'utf8');
+  writeFileSync(join(modDir, 'subagent-adapter.json'), JSON.stringify({
+    schemaVersion: 1,
+    id: 'pi-ctx',
+    displayName: 'Pi Context Fixture',
+    runtime: 'node',
+    entry: 'adapter.mjs',
+    defaultModel: 'pi-model',
+    capabilities: {
+      streaming: true,
+      resume: true,
+      permissions: ['read-only', 'workspace-write']
+    }
+  }), 'utf8');
+  writeFileSync(join(modDir, 'adapter.mjs'), 'export {};\n', 'utf8');
+
+  writeFileSync(join(dataDir, 'settings.json'), JSON.stringify({
+    enabled: true,
+    externalSubagents: true,
+    externalPermission: 'workspace-write',
+    externalWorkerTarget: 'mod:pi-ctx::default',
+    externalAllowModelOverride: true,
+    trustedCompanionAdapters: ['agy-powertools-mods-pi-ctx']
+  }), 'utf8');
+
+  let scenario = 'turn1';
+  let observedInitCtx = null;
+  let service;
+
+  service = createExternalAgentService({
+    dataDir,
+    pluginsDir,
+    listCodexModelsFn: async () => ({ available: false, models: [] }),
+    listClaudeModelsFn: async () => ({ available: false, models: [] }),
+    runCompanionAdapterExecFn: async ({ sessionId, signal, onProgress }) => {
+      if (scenario === 'turn1') {
+        const cw = {
+          usedTokens: 42000,
+          maxTokens: 200000,
+          cachedTokens: 30000,
+          usedPercent: 21,
+          maxSource: 'runtime',
+          usageSource: 'reported'
+        };
+        const snap = {
+          phase: 'completed',
+          eventType: 'done',
+          step: 1,
+          steps: [{ index: 1, text: 'turn 1 ok' }],
+          text: 'turn 1 ok',
+          model: 'pi-model',
+          sessionId: 'pi_sess_1',
+          adapterSessionId: 'pi_sess_1',
+          usage: { inputTokens: 120000, outputTokens: 15000, cachedInputTokens: 80000, totalTokens: 135000 },
+          lastUsage: { inputTokens: 42000, outputTokens: 3000, cachedInputTokens: 30000, totalTokens: 45000 },
+          durationMs: 500,
+          touchedFiles: [],
+          contextWindow: cw,
+          speedTps: 30
+        };
+        onProgress?.({ ...snap, phase: 'thinking', eventType: 'usage' });
+        return snap;
+      }
+
+      if (scenario === 'resume-fail-after-init') {
+        assert.equal(sessionId, 'pi_sess_1');
+        onProgress?.({
+          phase: 'starting',
+          eventType: 'init',
+          step: 0,
+          steps: [],
+          text: '',
+          model: 'pi-model',
+          sessionId: 'pi_sess_1',
+          adapterSessionId: 'pi_sess_1',
+          usage: { inputTokens: 0, outputTokens: 0, cachedInputTokens: 0, totalTokens: 0 },
+          durationMs: 10,
+          touchedFiles: [],
+          contextWindow: {
+            usedTokens: 0,
+            maxTokens: 128000,
+            cachedTokens: 0,
+            usedPercent: 0,
+            maxSource: 'estimate',
+            usageSource: 'estimate'
+          },
+          speedTps: null
+        });
+        observedInitCtx = service.getSessionDetail({ sessionId: turn1Res.sessionId }).session.contextWindow;
+        throw new Error('upstream crashed before first usage');
+      }
+
+      if (scenario === 'resume-abort-after-init') {
+        onProgress?.({
+          phase: 'starting',
+          eventType: 'init',
+          step: 0,
+          steps: [],
+          text: '',
+          model: 'pi-model',
+          sessionId: 'pi_sess_1',
+          adapterSessionId: 'pi_sess_1',
+          usage: { inputTokens: 0, outputTokens: 0, cachedInputTokens: 0, totalTokens: 0 },
+          durationMs: 10,
+          touchedFiles: [],
+          contextWindow: {
+            usedTokens: 0,
+            maxTokens: 200000,
+            cachedTokens: 0,
+            usedPercent: 0,
+            maxSource: 'estimate',
+            usageSource: 'estimate'
+          },
+          speedTps: null
+        });
+        const err = new Error('Operation aborted');
+        err.name = 'AbortError';
+        err.code = 'ABORT_ERR';
+        assert.ok(signal);
+        throw err;
+      }
+
+      if (scenario === 'resume-runtime-max-then-usage') {
+        onProgress?.({
+          phase: 'starting',
+          eventType: 'init',
+          step: 0,
+          steps: [],
+          text: '',
+          model: 'pi-model',
+          sessionId: 'pi_sess_1',
+          adapterSessionId: 'pi_sess_1',
+          usage: { inputTokens: 0, outputTokens: 0, cachedInputTokens: 0, totalTokens: 0 },
+          durationMs: 10,
+          touchedFiles: [],
+          contextWindow: {
+            usedTokens: 0,
+            maxTokens: 256000,
+            cachedTokens: 0,
+            usedPercent: 0,
+            maxSource: 'runtime',
+            usageSource: 'estimate'
+          },
+          speedTps: null
+        });
+        observedInitCtx = service.getSessionDetail({ sessionId: turn1Res.sessionId }).session.contextWindow;
+        const nextCw = {
+          usedTokens: 64000,
+          maxTokens: 256000,
+          cachedTokens: 48000,
+          usedPercent: 25,
+          maxSource: 'runtime',
+          usageSource: 'reported'
+        };
+        return {
+          phase: 'completed',
+          eventType: 'done',
+          step: 1,
+          steps: [{ index: 1, text: 'turn 4 ok' }],
+          text: 'turn 4 ok',
+          model: 'pi-model',
+          sessionId: 'pi_sess_1',
+          adapterSessionId: 'pi_sess_1',
+          usage: { inputTokens: 64000, outputTokens: 4000, cachedInputTokens: 48000, totalTokens: 68000 },
+          lastUsage: { inputTokens: 64000, outputTokens: 4000, cachedInputTokens: 48000, totalTokens: 68000 },
+          durationMs: 300,
+          touchedFiles: [],
+          contextWindow: nextCw,
+          speedTps: 40
+        };
+      }
+      throw new Error(`Unexpected scenario: ${scenario}`);
+    }
+  });
+
+  // 1. Initial turn records contextWindow (42000 / 200000, cached 30000)
+  const turn1Res = await service.runWorker({
+    target: 'mod:pi-ctx::default',
+    prompt: 'first turn',
+    cwd: workspaceDir
+  });
+  assert.equal(turn1Res.ok, true, turn1Res.error);
+  assert.equal(turn1Res.contextWindow.usedTokens, 42000);
+  assert.equal(turn1Res.contextWindow.cachedTokens, 30000);
+  assert.equal(turn1Res.contextWindow.newInputTokens, 12000);
+  assert.equal(turn1Res.contextWindow.cacheHitPercent, 71.4);
+  assert.equal(turn1Res.contextWindow.maxTokens, 200000);
+  assert.equal(turn1Res.contextWindow.usageSource, 'reported');
+
+  // 2. Resumed turn emits init(usedTokens: 0, maxSource: 'estimate') and fails before first usage
+  scenario = 'resume-fail-after-init';
+  observedInitCtx = null;
+  const failRes = await service.continueWorker({
+    sessionId: turn1Res.sessionId,
+    prompt: 'fail before usage',
+    cwd: workspaceDir
+  });
+  assert.equal(failRes.ok, false);
+  assert.equal(failRes.status, 'failed');
+  assert.equal(observedInitCtx.usedTokens, 42000);
+  assert.equal(observedInitCtx.cachedTokens, 30000);
+  assert.equal(observedInitCtx.maxTokens, 200000);
+  assert.equal(observedInitCtx.maxSource, 'runtime');
+  assert.equal(observedInitCtx.usageSource, 'reported');
+
+  const afterFailSession = service.getSessionDetail({ sessionId: turn1Res.sessionId }).session;
+  assert.equal(afterFailSession.contextWindow.usedTokens, 42000);
+  assert.equal(afterFailSession.contextWindow.cachedTokens, 30000);
+  assert.equal(afterFailSession.contextWindow.maxTokens, 200000);
+  assert.equal(afterFailSession.contextWindow.usageSource, 'reported');
+
+  // 3. Resumed turn emits init(usedTokens: 0) and aborts before first usage
+  scenario = 'resume-abort-after-init';
+  const abortRes = await service.continueWorker({
+    sessionId: turn1Res.sessionId,
+    prompt: 'abort before usage',
+    cwd: workspaceDir
+  });
+  assert.equal(abortRes.ok, false);
+  assert.equal(abortRes.status, 'aborted');
+  const afterAbortSession = service.getSessionDetail({ sessionId: turn1Res.sessionId }).session;
+  assert.equal(afterAbortSession.contextWindow.usedTokens, 42000);
+  assert.equal(afterAbortSession.contextWindow.cachedTokens, 30000);
+  assert.equal(afterAbortSession.contextWindow.usageSource, 'reported');
+
+  // 4. Resumed turn emits init(usedTokens: 0, maxTokens: 256000, maxSource: 'runtime'), merges maxTokens while keeping usedTokens, then updates on real usage
+  scenario = 'resume-runtime-max-then-usage';
+  observedInitCtx = null;
+  const okResumeRes = await service.continueWorker({
+    sessionId: turn1Res.sessionId,
+    prompt: 'succeed with new usage',
+    cwd: workspaceDir
+  });
+  assert.equal(okResumeRes.ok, true, okResumeRes.error);
+  assert.equal(observedInitCtx.usedTokens, 42000);
+  assert.equal(observedInitCtx.cachedTokens, 30000);
+  assert.equal(observedInitCtx.maxTokens, 256000);
+  assert.equal(observedInitCtx.maxSource, 'runtime');
+  assert.equal(observedInitCtx.usedPercent, 16.4);
+  assert.equal(observedInitCtx.usageSource, 'reported');
+
+  assert.equal(okResumeRes.contextWindow.usedTokens, 64000);
+  assert.equal(okResumeRes.contextWindow.cachedTokens, 48000);
+  assert.equal(okResumeRes.contextWindow.newInputTokens, 16000);
+  assert.equal(okResumeRes.contextWindow.cacheHitPercent, 75);
+  assert.equal(okResumeRes.contextWindow.maxTokens, 256000);
+  assert.equal(okResumeRes.contextWindow.usedPercent, 25);
 });

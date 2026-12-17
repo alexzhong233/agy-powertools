@@ -15,7 +15,7 @@
       "category": "models",
       "summary": {
         "zh-CN": "将本地配置的第三方供应商模型接入 Antigravity 2.0 对话与代理流程。",
-        "en": "Bridge locally configured third-party supplier models into Antigravity 2.0."
+        "en": "Use locally configured models from third-party providers in Antigravity 2.0."
       },
       "riskNote": {
         "zh-CN": "第三方独立维护插件。请在安装前审阅仓库源码、运行时权限与上游服务条款，Powertools 不对其代码执行或网络请求负责。",
@@ -146,6 +146,42 @@
       "riskNote": {
         "zh-CN": "社区独立维护。仅注册 1 个本地 Sidecar（127.0.0.1 回环设置面板）并通过本地回环 CDP 挂载卡片；私有配置与 API Key 以 0600 权限存于本插件数据目录（或读取环境变量）；仅只读 Powertools ai-providers.json 非敏感元数据，不触碰系统钥匙串或 OAuth 凭据；出站请求仅发往用户配置的模型 API；不修改 app.asar 或 Powertools 文件。",
         "en": "Community-maintained. Registers 1 local Sidecar (127.0.0.1 settings pane) attaching over loopback CDP. Stores private config/API key (0600) in its own plugin_data or reads env vars. Reads ai-providers.json metadata read-only; no keyrings/OAuth access. Outbound only to user-configured LLM APIs. Never modifies app.asar or Powertools files."
+      },
+      "legacyCompatible": false,
+      "recommendedNaming": "agy-powertools-mods-*"
+    },
+    {
+      "id": "agy-powertools-mods-memo",
+      "name": "agy-powertools-mods-memo",
+      "author": "flycloudW",
+      "repoUrl": "https://github.com/flycloudW/agy-powertools-mods-memo",
+      "releasesUrl": "https://github.com/flycloudW/agy-powertools-mods-memo/releases",
+      "category": "extension",
+      "summary": {
+        "zh-CN": "在 Antigravity 右侧「概览」面板挂载可折叠、自适应高度的全局清单与随手记备忘录。",
+        "en": "Mounts a collapsible, auto-growing global checklist and scratchpad memo inside Antigravity's Overview panel."
+      },
+      "riskNote": {
+        "zh-CN": "社区独立维护。注册 1 个无侧栏 Sidecar（无 MCP/Hook），仅经本机回环 DevToolsActivePort（禁重定向并校验 WS 与来源）注入安全 DOM；仅读写私有 JSON 及点击复制写剪贴板，不碰 app.asar 或钥匙串，零外网。",
+        "en": "Community-maintained. Runs 1 headless Sidecar (no MCP/Hooks), uses loopback-only CDP (no redirects, verified WS/origin) for safe DOM mount, writes only private JSON and clipboard on copy; never touches app.asar or keyrings, no external network access."
+      },
+      "legacyCompatible": false,
+      "recommendedNaming": "agy-powertools-mods-*"
+    },
+    {
+      "id": "agy-powertools-mods-chat-images",
+      "name": "agy-powertools-mods-chat-images",
+      "author": "cccccczyi",
+      "repoUrl": "https://github.com/cccccczyi/agy-powertools-mods-chat-images",
+      "releasesUrl": "https://github.com/cccccczyi/agy-powertools-mods-chat-images/releases",
+      "category": "extension",
+      "summary": {
+        "zh-CN": "汇总当前会话图片、安装包、代码与文档，支持顶栏文件墙、源码/大图预览与消息定位。",
+        "en": "Browse images, installers, code, and docs in the current conversation with previews and message jump."
+      },
+      "riskNote": {
+        "zh-CN": "独立开源伴生插件。仅只读扫描本地 ~/.gemini/antigravity/brain/<cid>/ 与本地调试端口，零外网请求，不修改 app.asar 或 Powertools 本体。",
+        "en": "Independently maintained companion mod. Reads ~/.gemini/antigravity/brain/<cid>/ and local DevTools port only; zero outbound network requests and never modifies app.asar."
       },
       "legacyCompatible": false,
       "recommendedNaming": "agy-powertools-mods-*"

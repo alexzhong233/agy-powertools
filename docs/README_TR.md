@@ -204,6 +204,8 @@ sh ./install.sh
 
 Yeniden kurulum kayıtlı ayarları korur ve Antigravity'yi zorla kapatmaz. Görevinizi bitirdikten sonra Antigravity'yi yeniden başlatın; sol kenar çubuğunda **Powertools** görünecektir. macOS'ta özgün uygulamayı açmak gerektiğinde hata ayıklama bayrağıyla bir kez otomatik yeniden başlatma yapar veya Ayarlar'dan `~/Applications/Antigravity (Powertools).app` konumunda doğrudan başlatma uygulaması oluşturabilirsiniz (Dock'a sabitlenirse macOS paket kimliği eşleşmesi nedeniyle özgün imzalı uygulama ayrı bir Dock simgesi olarak açılır; başlatıcıyı istediğiniz zaman **Ayarlar -> Sistem** bölümünden veya Çöp Sepeti'ne taşıyarak kaldırabilirsiniz).
 
+Güncellemeden sonraki ilk açılışta Powertools, etkin kaynakların kullanım önbelleğini `db-events-cache.sqlite` ve `usage-history-cache.sqlite` dosyalarına taşır. Başarıyla taşınan her JSON dosyasının aslını SQLite desteği olmayan sistemler için `*.json.migrated.bak` adıyla yedekler. Aktarım kesilirse veya klasör salt okunursa bir sonraki açılışta ya da yenilemede yeniden dener. Özgün sohbet veritabanları değişmez.
+
 ### Güncelleme ve Kaldırma
 
 - **Uygulama içi güncellemeler**: **Powertools -> Ayarlar -> Hakkında -> Güncellemeleri denetle** yolunu açın ve **Güncellemeyi yükle** seçeneğine tıklayın. Paketler SHA-256 ile doğrulanır ve başlatma başarısız olursa otomatik olarak geri alınır.
@@ -325,6 +327,71 @@ Aşağıdaki uzantılar topluluk yazarları tarafından bağımsız olarak geli�
 
 ## Sürüm Notları
 
+### v2.21.0-beta.13
+
+**Yeni özellikler**
+- **ai** Niyet tahmini ve istem geliştirme için sohbet bağlamı çıkarımını genişleterek ayarlarda tur sayısı, karakter sınırı ve araç etkinliği seçenekleri eklendi (PR #714)
+- **sidebar** Sabitlenmiş sohbet alt başlıklarında proje adını göstermek için isteğe bağlı ayar eklendi (varsayılan kapalı) (PR #712)
+- **i18n** Özel çeviri sözlüğü sınırı 5000 kayda çıkarıldı ve sınır aşıldığında kırpma uyarısı eklendi (#708, PR #711)
+- **plugins** Topluluk eşlikçi eklenti dizinine Chat Images (sohbet görsel ve dosya önizleme ile mesaja atlama) eklendi (PR #703)
+
+**Düzeltmeler**
+- **compat** İstemci güncellemesi uyumluluğu bozduğunda ana pencerenin sağ alt köşesinde tek tıkla güncelleme ve katlanabilir tanılama içeren bağımsız uyarı kartı gösterilir (#704, PR #710)
+- **update** Ana bilgisayar tarafından yönetilen arka plan hizmeti güncellemede başarısız olduğunda kurtarma işlemi bekleme süresi ve deneme sınırı olan ayrı bir sürece devredilir (#693, PR #695)
+- **windows** Yönetici yetkisiyle çalışan Antigravity istemcisini yeniden başlatırken isteğe bağlı yönetici yükseltme devri desteklendi (#706, PR #707)
+- **native** Yerel arayüz kaynakları doğrudan okunamadığında her zaman parçalı okumaya geçilir, tanılama çıktısına hata ayıklama bağlantı noktası erişilebilirliği eklenir ve yerel isteklerde sızan ortam vekilleri atlanır (#649)
+- **accounts** Linux anahtarlığında kimlik bilgisi okunurken UTF-8 çözümleme hatası oluşursa ham bayt okumaya otomatik geçilir (#701, PR #705)
+- **accounts** Hesabın model desteği kontrol edilirken kota grupları da iletilerek gruplar arası yanlış değerlendirmeler düzeltildi (PR #700)
+- **ui** Sağ yardımcı bölmedeki eşlikçi eklenti panelleri algılanarak komşu sekme geçişlerinden hariç tutuldu (#691, PR #696)
+- **composer** SSH uzak pencerelerinde 1 MB boyutuna kadar yapıştırılan uzun metinlerin otomatik olarak `.txt` eki olarak eklenmesine izin verildi (#713, PR #716)
+- **proxy** Vekil atlama kurallarında birden fazla joker içeren `*.` ve noktayla başlayan alan adı kalıpları desteklendi (PR #699)
+- **plugins** Eşlikçi eklentiler için son tur bağlam kullanımı ile toplam oturum kullanımı birbirinden ayrıldı (#697, PR #698)
+
+### v2.21.0-beta.12
+
+**Yeni özellikler**
+- **ssh** Uzak SSH sunucularında dış alt ajanları açık onay, varsayılan salt okunur izin, senkronizasyon güncellemesi ve tek tıkla kaldırma ile uçtan uca dağıtıp çalıştırma desteği eklendi (PR #644)
+- **ssh** Yalnızca SSH ve WSL ortamlarında görünen, makineye özel ve cihazlar arası senkronize edilmeyen özel SSH istemci yolu ayarı eklendi (#672, PR #688)
+- **plugins** Topluluk uzantı dizinine Overview Memo (sağ Genel Bakış paneli için yerel not aracı) eklendi (PR #643)
+
+**Düzeltmeler**
+- **update** İstemci yükseltmesi arayüz uyumsuzluğuna yol açtığında arka plan sürecinin aynı ana sürüm içindeki uyumlu güncellemeyi otomatik denetleyip kurabilmesi sağlandı; hız sınırı beklemesi ve kalıcı geri alma koruması eklendi (PR #667)
+- **accounts** Antigravity 2.40 ve sonrası birleşik kimlik bilgilerinin içe ve dışa aktarımı desteklendi; harici araç sistem hesabını değiştirdiğinde mevcut hesabın onaylanarak devralınabilmesi sağlandı (#668, PR #669)
+- **accounts** Hesap değiştirildikten sonra Orca içindeki seçili Antigravity hesabı da eşitlenerek Orca başlangıcında eski kimlik bilgilerine dönülmesi önlendi (#675, PR #676)
+- **ssh** Windows ve WSL2 üzerindeki SSH pencerelerinde arayüz betiği parçalar halinde okunup ilk hata korunarak boyut sınırı nedeniyle arayüzün yüklenmemesi giderildi (#672, PR #686)
+- **sidebar** Kenar çubuğu proje sohbet sınırı değişikliğinin uygulanmaması ve yerelleştirilmiş kenar çubuğu eşleşme hatası giderildi; sınır değişince açık gruplar sıfırlanır (#671, PR #674)
+- **composer** Yanıt bitiminde geciken kayıtlar yeniden denenerek niyet tahmininin odak yedeklemesini engellemeden veya eski turdan öneri üretmeden tetiklenmesi sağlandı (#677, PR #687)
+- **subagents** OpenAI çıktı token alanı otomatik yeniden denemesi geri getirildi, görsel içeren isteklerde hız sınırı ve kimlik doğrulama hataları korundu ve Claude proxy kararı düzeltildi (#680, PR #683)
+- **translation** Toplu yapay zeka özet çevirisinde bir eşzamanlı görev başarısız olduğunda diğerleri hemen iptal edilir ve başlıklardaki tüm Unicode harfler doğru sayılır (#681, PR #684)
+- **sync** Çoklu cihaz eşitleme ek klasör filtrelemesi, yenileme bekleme süresi sıfırlaması, kapatma yarışı ve Windows güncellemesinde boş olmayan klasör temizleme hataları giderildi (#682, PR #685)
+- **windows** Windows kısayol taraması yönlendirilmiş masaüstü, ortak ve başlangıç klasörlerini kapsayacak şekilde genişletildi; geri yüklemede yalnızca Powertools tarafından eklenen parametreler kaldırılır (#547, PR #690)
+- **perf** Kullanım özeti önbelleği süresi dolduğunda veri değişmediyse mevcut sonuç referansı yeniden kullanılarak zincirleme yeniden oluşturma önlendi (#679)
+- **perf** Sayfadan ayrılan süre etiketleri temizlendi, istem menüsü ve otomatik daraltma tarama alanı daraltıldı ve niyet tahmini için yalnızca son iki tur tersten okunur hale getirildi (#678)
+
+### v2.21.0-beta.11
+
+**Yeni özellikler**
+- **ui** Yan sohbetlerde de her yanıtın altında model, token, önbellek oranı ve tahmini maliyet istatistikleri gösterilir (#657, PR #628)
+
+**Düzeltmeler**
+- **perf** Kullanım ve olay önbellekleri her yeni istekte tüm dosyayı yeniden yazmak yerine yerel veritabanına artımlı olarak kaydedilir; ilk yükseltmede otomatik taşınır ve eski dosyaların yedeği saklanır (#658, PR #659)
+- **accounts** Antigravity 2.40 ve sonrası sürümlerdeki birleşik oturum kimlik bilgisi biçimi yerel, SSH ve WSL2 ortamlarında desteklenir (PR #655)
+- **accounts** Yerel hesap değişiklikleri kota yenileme isteklerine bağlı kalmadan algılanır; çoklu hesap kullanımında istatistik karışması önlenir (#632, PR #633)
+- **ui** Dar veya bölünmüş pencerelerde sohbet değiştirirken Genel Bakış katmanının otomatik açılıp içeriği kapatması engellendi (#654, PR #664)
+- **ui** Uzun sohbet listeleri kaydırılırken kenar çubuğundaki çalışan ve okunmamış grubunun satır yüksekliği ve görünümü sabit tutulur (PR #630)
+- **composer** Giriş kutusunda hazır bir niyet tahmini varken yeniden odaklanıldığında mevcut sonuç korunur, gereksiz yeniden hesaplama yapılmaz (#652)
+- **subagents** Uzun dış alt ajan oturumları sürdürülürken ölçülen bağlam boyutu korunarak gereksiz sıkıştırma önlenir ve büyük sıkıştırmalar sınırlı paralel özetlemeyle hızlandırılır (#634)
+- **subagents** Dış alt ajan adım sınırına ulaştığında kesilme bildirimi korunur ve sürdürme sırasında toplam oturum süresi yerine mevcut çalışma süresi gösterilir (#635, PR #639)
+- **update** Windows uygulama içi güncellemesinde yedek çalışma ortamı, ortam proxy ayarları ve yavaş ağlarda indirme zaman aşımı iyileştirildi (#626, PR #631)
+- **windows** Windows arka plan uyandırma kancası hataları giderildi ve eski kancalar başlangıçta otomatik onarılır (PR #629)
+- **wsl** WSL ortamında klasörde göster komutu ilgili dizini Windows Dosya Gezgini ile açacak şekilde düzeltildi (#650)
+- **ssh** SSH uzak istatistik yenileme zaman aşımı uzatıldı ve eşzamanlı yinelenen istekler birleştirilerek hatalı uzak uyarılar azaltıldı (#636)
+- **macos** Terminalden SSH ortam değişkenlerini devralan yerel macOS masaüstü pencerelerinin yanlışlıkla uzak SSH oturumu sayılması önlendi (PR #663)
+- **i18n** Worktree ve sohbet işlemlerini netleştirmek için Çince ve İngilizce etiketler düzenlendi; eksik çeviri yedekleri ve çoğul biçimleri düzeltildi (PR #641, PR #642)
+
+<details>
+<summary>v2.21.0-beta.10 / v2.20.0</summary>
+
 ### v2.21.0-beta.10
 
 **Düzeltmeler**
@@ -357,9 +424,6 @@ Aşağıdaki uzantılar topluluk yazarları tarafından bağımsız olarak geli�
 - **i18n** Özel sözlüğün (`custom-i18n.json`) ana ekran karşılama metni ve önerilerinde de çalışmasını sağlar (#614)
 - **windows** Windows kullanıcı adı ASCII dışı karakter veya parantez içerdiğinde işlem algılamanın başarısız olmasını düzeltir (#606, #615)
 - **privacy** Basic kimlik doğrulama başlıklarını ve gizli erişim anahtarlarını maskeler (#570, #571)
-
-<details>
-<summary>v2.21.0-beta.7 / v2.20.0</summary>
 
 ### v2.21.0-beta.7
 
