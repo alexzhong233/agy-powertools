@@ -318,12 +318,52 @@ Las extensiones siguientes son mantenidas y publicadas de forma independiente po
 
 ## Registro de cambios
 
+### v2.20.9
+
+**Nuevas funciones**
+- **i18n** Aumentar a 5000 entradas el límite del diccionario de traducción personalizado y registrar un aviso si se trunca (#708, PR #711)
+- **plugins** Añadir Chat Images (galería de imágenes y archivos de la conversación con vista previa y salto al mensaje) al directorio de extensiones comunitarias (PR #703)
+
+**Correcciones**
+- **compat** Mostrar una tarjeta flotante independiente en la esquina inferior derecha de la ventana principal cuando una actualización rompe la compatibilidad, con comprobación, instalación en un clic y diagnóstico plegable (#704, PR #710)
+- **update** Delegar la recuperación fallida del servicio gestionado por el host a un proceso independiente con espera progresiva y límite de reintentos para evitar reinicios repetidos o estados de reversión antiguos (#693, PR #695)
+- **windows** Soportar la elevación de administrador bajo demanda al reiniciar un cliente Antigravity con privilegios elevados (#706, PR #707)
+- **native** Usar siempre lectura por bloques cuando falla la carga local de recursos, exponer la accesibilidad del puerto de depuración en el diagnóstico y omitir proxies de entorno filtrados en peticiones locales (#649)
+- **accounts** Usar lectura de bytes sin procesar en el llavero de Linux cuando falla la decodificación UTF-8 al leer credenciales (#701, PR #705)
+- **accounts** Incluir los grupos de cuota de la cuenta al comprobar la disponibilidad de modelos para evitar errores entre grupos (PR #700)
+- **ui** Detectar los paneles de extensiones complementarias en el panel auxiliar derecho y excluirlos del cambio entre pestañas cercanas para evitar solapamientos (#691, PR #696)
+- **composer** Permitir adjuntar automáticamente texto pegado de hasta 1 MB como archivo `.txt` en ventanas SSH remotas (#713, PR #716)
+- **proxy** Soportar patrones con múltiples comodines `*.` y dominios con punto inicial en las reglas de exclusión de proxy (PR #699)
+- **plugins** Separar el uso de contexto del último turno del acumulado total de la sesión para las extensiones complementarias (#697, PR #698)
+
+### v2.20.8
+
+**Nuevas funciones**
+- **ui** Muestra estadísticas por turno (duración, tokens y velocidad) al pie de las respuestas en conversaciones laterales `/btw` (PR #628)
+
+**Correcciones**
+- **update** Permite que el servicio en segundo plano busque e instale actualizaciones compatibles de la misma versión principal cuando una actualización del cliente rompe la interfaz, con espera ante límites y protección frente a bucles tras reversión (PR #667)
+- **ui** Evita que el panel lateral de resumen se abra automáticamente al cambiar entre ventanas estrechas o divididas (#654, PR #664)
+- **sidebar** Corrige que el límite de conversaciones por proyecto no se aplicara o fallara en interfaces traducidas y restablece los grupos expandidos al cambiar el límite (#671, PR #674)
+- **ssh** Descarga los recursos de interfaz en bloques mediante SSH y WSL2 conservando el error original, y agrupa solicitudes remotas concurrentes de estadísticas con tiempos de espera más ajustados (#636, #672, PR #686)
+- **wsl** Abre correctamente las rutas de WSL2 en el Explorador de Windows al usar «Mostrar en la carpeta» (#650)
+- **windows** Analiza accesos directos en escritorios redirigidos, carpetas públicas y de inicio, restaura solo los argumentos añadidos por Powertools y repara el entorno de activación de subagentes (#547, PR #629, PR #690)
+- **macos** Evita detectar erróneamente como sesiones SSH remotas las ventanas de escritorio que heredan variables SSH del terminal (PR #663)
+- **subagents** Restaura el reintento automático del campo de límite de tokens de salida para proveedores compatibles con OpenAI cuando no está fijado manualmente (#680, PR #683)
+- **translation** Cancela de inmediato las solicitudes hermanas si falla un lote de traducción IA y cuenta correctamente todas las letras Unicode en títulos en tailandés, árabe y griego (#681, PR #684)
+- **sync** Corrige el filtrado de directorios ACP externos en la sincronización multidispositivo, los reinicios de enfriamiento al actualizar, condiciones de carrera al desconectar y errores de limpieza en Windows (#682, PR #685)
+- **i18n** Aclara etiquetas chinas confusas en menús de worktree y conversaciones, mejora los textos en inglés y corrige textos de respaldo y plurales (PR #641, PR #642)
+- **perf** Libera nodos de temporización desconectados y agrupa actualizaciones repetidas de la vista de chat para reducir bloqueos y consumo de memoria en chats largos (#678)
+
 ### v2.20.7
 
 **Correcciones**
 - **native** Compatibilidad con Antigravity 2.41.0 y 2.41.1 para restaurar las descripciones emergentes y la lista de conversaciones en la barra lateral tras actualizar (#648, #660, PR #651, PR #653)
 - **stability** Detiene la reinyección repetida del script de interfaz tras un error de compatibilidad para evitar aumentos de memoria o cierres inesperados del cliente (#661, PR #662)
 - **perf** Pausa el borde luminoso del cuadro de entrada al plegarse, salir de pantalla o perder el foco, y respeta la frecuencia de fotogramas configurada para reducir el uso de GPU (#625)
+
+<details>
+<summary>v2.20.6 / v2.20.0</summary>
 
 ### v2.20.6
 
@@ -352,9 +392,6 @@ Las extensiones siguientes son mantenidas y publicadas de forma independiente po
 - **usage** Se incluyen las sesiones de las nuevas versiones de Orca y se corrigen los nombres de modelos y detalles de uso anteriores (#583, #598, #599)
 - **translation** Las traducciones pendientes ya no vuelven a llenar la caché borrada (#578)
 - **ui** Se estabilizan las cifras del pie, se aplica el color del tema en la barra lateral y se iguala el tamaño de texto de las estadísticas al del menú nativo (#569, #596, #601)
-
-<details>
-<summary>v2.20.4 / v2.20.0</summary>
 
 ### v2.20.4
 

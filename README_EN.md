@@ -320,12 +320,52 @@ The extensions below are maintained and published independently by community aut
 
 ## Changelog
 
+### v2.20.9
+
+**Features**
+- **i18n** Raise the custom translation dictionary limit to 5000 entries and log a truncation warning when exceeded (#708, PR #711)
+- **plugins** Add Chat Images (conversation media and file wall preview with message jump) to the community companion extension directory (PR #703)
+
+**Bug Fixes**
+- **compat** Show a floating fallback notice card in the bottom-right corner of the main window when a client upgrade breaks compatibility, with update checks, one-click install and collapsible diagnostic details (#704, PR #710)
+- **update** Defer failed host-managed background service recovery to a detached worker with retry backoff and limits, avoiding repeated relaunches or stale rollback confusion (#693, PR #695)
+- **windows** Support on-demand administrator elevation handoff when relaunching an elevated Antigravity client (#706, PR #707)
+- **native** Always use chunked fallback when reading local frontend resources fails, expose debug port reachability in health diagnostics and bypass leaked environment proxies on loopback requests (#649)
+- **accounts** Fall back to raw secret bytes on Linux keyrings when UTF-8 decoding fails during credential lookup (#701, PR #705)
+- **accounts** Pass account quota groups when checking model availability so cross-group model eligibility is evaluated accurately (PR #700)
+- **ui** Detect companion plugin panels in the right auxiliary pane and exclude them from sibling tab switching to avoid unintended occlusion (#691, PR #696)
+- **composer** Allow auto-attaching pasted text up to 1 MB as a `.txt` attachment in SSH remote windows (#713, PR #716)
+- **proxy** Support multi-wildcard `*.` and leading-dot domain patterns in proxy bypass rules (PR #699)
+- **plugins** Separate single-turn latest context usage from cumulative session totals for companion extensions (#697, PR #698)
+
+### v2.20.8
+
+**Features**
+- **ui** Show per-turn stats (duration, tokens and speed) at the bottom of right-side `/btw` side-conversation replies (PR #628)
+
+**Bug Fixes**
+- **update** Allow the background sidecar to check and install same-major compatible updates when a client upgrade breaks UI injection, with rate-limit backoff and persistent rollback protection (PR #667)
+- **ui** Stop auto-opening the right Overview overlay when switching narrow or split windows (#654, PR #664)
+- **sidebar** Fix project conversation display limit changes not taking effect and localized sidebar lookup failures, resetting expanded project groups when the limit changes (#671, PR #674)
+- **ssh** Fetch frontend bundle resources in chunks over SSH and WSL2 while preserving initial errors, and coalesce concurrent remote usage requests with tighter timeouts (#636, #672, PR #686)
+- **wsl** Open WSL2 paths properly in Windows Explorer when using "Reveal in Folder" (#650)
+- **windows** Scan redirected Desktop, Public and Startup folders for Windows shortcuts, restore only launch flags added by Powertools, and self-heal Windows subagent wakeup hook environments (#547, PR #629, PR #690)
+- **macos** Avoid misclassifying desktop windows launched with inherited terminal SSH variables as remote SSH sessions (PR #663)
+- **subagents** Restore automatic retry for OpenAI-compatible output token limit fields when not explicitly configured (#680, PR #683)
+- **translation** Abort sibling requests immediately when an AI batch summary translation worker fails, and count all Unicode letters for Thai, Arabic and Greek titles (#681, PR #684)
+- **sync** Fix extra external ACP directory filtering in multi-device sync, peer refresh cooldown resets, shutdown/attach races and Windows non-empty directory cleanup during updates (#682, PR #685)
+- **i18n** Clarify ambiguous Chinese worktree and conversation menu labels, polish English UI copy, and fix fallback text and plural forms (PR #641, PR #642)
+- **perf** Release detached timing nodes and coalesce repeated chat view updates to reduce lag and memory growth in long chats (#678)
+
 ### v2.20.7
 
 **Bug Fixes**
 - **native** Support Antigravity 2.41.0 and 2.41.1, fixing broken tooltip and sidebar conversation list integration that prevented the plugin UI from loading after upgrading (#648, #660, PR #651, PR #653)
 - **stability** Stop repeatedly reinjecting the UI script after a compatibility failure, preventing client memory from growing or crashing when the plugin cannot load (#661, PR #662)
 - **perf** Pause composer glow-border rendering when collapsed, scrolled offscreen or unfocused, and honor the configured animation frame rate to reduce GPU usage (#625)
+
+<details>
+<summary>v2.20.6 / v2.20.0</summary>
 
 ### v2.20.6
 
@@ -354,9 +394,6 @@ The extensions below are maintained and published independently by community aut
 - **usage** Include sessions from newer Orca versions and correct historical model names and usage details (#583, #598, #599)
 - **translation** Prevent pending translations from refilling a cleared cache (#578)
 - **ui** Keep footer numbers steady, follow the sidebar accent color and match statistics text to native menus (#569, #596, #601)
-
-<details>
-<summary>v2.20.4 / v2.20.0</summary>
 
 ### v2.20.4
 
