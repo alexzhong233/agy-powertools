@@ -389,3 +389,39 @@ test('real createSettingsStore persists updateChannel end-to-end across settings
     rmSync(home, { recursive: true, force: true });
   }
 });
+
+test('betaGithubUrl routes both checkForUpdates and localizeNotes on beta while keeping stable on githubUrl', async t => {
+  const dataDir = mkdtempSync(join(tmpdir(), 'agy-beta-repo-'));
+  t.after(() => rmSync(dataDir, { recursive: true, force: true }));
+  const betaProject = {
+    name: 'Agy Powertools',
+    githubUrl: 'https://github.com/WhiteBr1ck/agy-powertools',
+    betaGithubUrl: 'https://github.com/alexzhong233/agy-powertools'
+  };
+  const seenUrls = [];
+  const fetcher = async url => {
+    seenUrls.push(url);
+    if (url.endsWith('/releases?per_page=10')) {
+      return Response.json([{ tag_name: 'v2.99.0-beta.1', prerelease: true }]);
+    }
+    if (url.endsWith('/releases/latest')) {
+      return Response.json({ tag_name: 'v2.98.0' });
+    }
+    if (url.includes('raw.githubusercontent.com/') && url.endsWith('/docs/README_JA.md')) {
+      return new Response('## 更新履歴\n\n### v2.99.0-beta.1\n- Beta fork note\n\n### v2.98.0\n- Stable note\n', { status: 200 });
+    }
+    return new Response('not found', { status: 404 });
+  };
+  const store = createUpdateCheckStore(join(dataDir, 'update-check.json'), { channel: 'beta' });
+  const betaCheck = await checkForUpdates({ currentVersion: '2.21.0-beta.13', project: betaProject, fetcher, channel: 'beta' });
+  assert.equal(betaCheck.status, 'available');
+  assert.equal(seenUrls.at(-1), 'https://api.github.com/repos/alexzhong233/agy-powertools/releases?per_page=10');
+
+  const betaNotes = await store.localizeNotes({ version: '2.99.0-beta.1', language: 'ja', project: betaProject, fetcher, channel: 'beta' });
+  assert.match(betaNotes.notes, /Beta fork note/);
+  assert.equal(seenUrls.at(-1), 'https://raw.githubusercontent.com/alexzhong233/agy-powertools/v2.99.0-beta.1/docs/README_JA.md');
+
+  const stableNotes = await store.localizeNotes({ version: '2.98.0', language: 'ja', project: betaProject, fetcher, channel: 'stable' });
+  assert.match(stableNotes.notes, /Stable note/);
+  assert.equal(seenUrls.at(-1), 'https://raw.githubusercontent.com/WhiteBr1ck/agy-powertools/v2.98.0/docs/README_JA.md');
+});
