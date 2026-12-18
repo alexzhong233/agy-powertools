@@ -8,7 +8,7 @@
     <a href="https://github.com/WhiteBr1ck/agy-powertools/releases"><img src="https://img.shields.io/github/v/release/WhiteBr1ck/agy-powertools?label=Release&color=2563eb" height="20" alt="Release" /></a>
     <a href="https://github.com/WhiteBr1ck/agy-powertools/actions/workflows/ci.yml"><img src="https://img.shields.io/github/actions/workflow/status/WhiteBr1ck/agy-powertools/ci.yml?label=CI" height="20" alt="CI" /></a>
     <a href="LICENSE"><img src="https://img.shields.io/github/license/WhiteBr1ck/agy-powertools?label=License&color=16a34a" height="20" alt="MIT License" /></a>
-    <img src="https://img.shields.io/badge/Antigravity-2.33--2.41%2B-0f172a" height="20" alt="Antigravity 2.33-2.41+" />
+    <img src="https://img.shields.io/badge/Antigravity-2.33--2.42%2B-0f172a" height="20" alt="Antigravity 2.33-2.42+" />
     <img src="https://img.shields.io/badge/Node.js-%3E%3D22.13-339933" height="20" alt="Node.js >= 22.13" />
     <img src="https://img.shields.io/badge/Platform-Windows%20%7C%20macOS%20%7C%20Linux%20%7C%20WSL2-475569" height="20" alt="Platform" />
   </p>
@@ -320,6 +320,18 @@ sh ./install.sh
 
 ## 更新日志
 
+### v2.20.10
+
+**新功能**
+- **sidebar** 新增隐藏左侧边栏中「This computer / 本机」标签后缀的开关（默认关闭），为本地项目标题留出更多显示宽度 (PR #755)
+- **plugins** 社区伴生扩展目录新增 Auto Skill（踩坑沉淀与渐进式 Skill 管理） (PR #727)
+
+**问题修复**
+- **linux** 适配 Antigravity 2.42.0 在 Linux 上将可执行文件与桌面入口更名为 `antigravity-app` 的变更，修复更新后无法识别并启动的问题 (#747, PR #754)
+- **preview** 修复 Office 文档预览在文档属性值中包含未转义 `>` 字符时解析失败的问题 (PR #730)
+- **wsl** 修复 WSL 磁盘挂载路径解析在驱动器盘符后缺少选项分隔符时的误匹配问题 (PR #737)
+- **update** 修复版本号比较在遇到无效版本号时可能误判新旧顺序的问题 (PR #736)
+
 ### v2.20.9
 
 **新功能**
@@ -357,15 +369,15 @@ sh ./install.sh
 - **i18n** 区分中文界面中工作树与会话菜单的易混文案，润色英文界面并补全回退文本与单复数格式 (PR #641, PR #642)
 - **perf** 清理回复计时记录中已失效的页面节点并合并对话区频繁刷新，缓解长时间对话后的卡顿与内存增长 (#678)
 
+<details>
+<summary>v2.20.7 / v2.20.0</summary>
+
 ### v2.20.7
 
 **问题修复**
 - **native** 适配 Antigravity 2.41.0 与 2.41.1，修复升级后悬浮提示与侧栏对话列表入口失效、插件界面无法加载的问题 (#648, #660, PR #651, PR #653)
 - **stability** 遇到版本不兼容时停止后台反复重装界面脚本，避免插件界面无法加载后导致客户端内存持续上涨甚至崩溃 (#661, PR #662)
 - **perf** 输入框流光边框在面板收起、滚动移出视野或窗口失焦时暂停渲染，并按设定的动画帧率限频以降低 GPU 占用 (#625)
-
-<details>
-<summary>v2.20.6 / v2.20.0</summary>
 
 ### v2.20.6
 

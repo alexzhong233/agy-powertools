@@ -8,7 +8,7 @@
     <a href="https://github.com/WhiteBr1ck/agy-powertools/releases"><img src="https://img.shields.io/github/v/release/WhiteBr1ck/agy-powertools?label=Release&color=2563eb" height="20" alt="Release" /></a>
     <a href="https://github.com/WhiteBr1ck/agy-powertools/actions/workflows/ci.yml"><img src="https://img.shields.io/github/actions/workflow/status/WhiteBr1ck/agy-powertools/ci.yml?label=CI" height="20" alt="CI" /></a>
     <a href="../LICENSE"><img src="https://img.shields.io/github/license/WhiteBr1ck/agy-powertools?label=License&color=16a34a" height="20" alt="MIT License" /></a>
-    <img src="https://img.shields.io/badge/Antigravity-2.33--2.41%2B-0f172a" height="20" alt="Antigravity 2.33-2.41+" />
+    <img src="https://img.shields.io/badge/Antigravity-2.33--2.42%2B-0f172a" height="20" alt="Antigravity 2.33-2.42+" />
     <img src="https://img.shields.io/badge/Node.js-%3E%3D22.13-339933" height="20" alt="Node.js >= 22.13" />
     <img src="https://img.shields.io/badge/Platform-Windows%20%7C%20macOS%20%7C%20Linux%20%7C%20WSL2-475569" height="20" alt="Platform" />
   </p>
@@ -318,6 +318,18 @@ Aşağıdaki uzantılar topluluk yazarları tarafından bağımsız olarak geli�
 
 ## Sürüm Notları
 
+### v2.20.10
+
+**Yeni Özellikler**
+- **sidebar** Sol kenar çubuğundaki yerel proje ve sohbetlerdeki "This computer" ekini gizlemek için isteğe bağlı ayar (varsayılan kapalı) eklendi, proje adları için daha fazla alan açıldı (PR #755)
+- **plugins** Topluluk eşlikçi eklenti dizinine Auto Skill (sorun kaydı ve kademeli Skill yönetimi) eklendi (PR #727)
+
+**Hata Düzeltmeleri**
+- **linux** Antigravity 2.42.0 ile Linux yürütülebilir dosyasının ve masaüstü girişinin `antigravity-app` olarak yeniden adlandırılması desteklendi, algılama ve başlatma kurtarma düzeltildi (#747, PR #754)
+- **preview** Tırnak içindeki belge özniteliklerinde kaçışsız `>` karakteri bulunduğunda Office önizlemesinin hata vermesi düzeltildi (PR #730)
+- **wsl** Sürücü kökünden sonra seçenek ayırıcısı gelmediğinde WSL sürücü bağlama ayrıştırmasının hatalı eşleşmesi düzeltildi (PR #737)
+- **update** Sürüm karşılaştırmalarının geçersiz sürüm dizelerini geçerli sıralama olarak değerlendirmesi düzeltildi (PR #736)
+
 ### v2.20.9
 
 **Yeni özellikler**
@@ -355,15 +367,15 @@ Aşağıdaki uzantılar topluluk yazarları tarafından bağımsız olarak geli�
 - **i18n** Çince worktree ve sohbet menüsü etiketleri netleştirildi, İngilizce arayüz metinleri, yedek metinler ve çoğul biçimler iyileştirildi (PR #641, PR #642)
 - **perf** Bağlantısı kopan süre ölçüm düğümleri temizlendi ve uzun sohbetlerde takılma ile bellek artışını azaltmak için sık sohbet yenilemeleri birleştirildi (#678)
 
+<details>
+<summary>v2.20.7 / v2.20.0</summary>
+
 ### v2.20.7
 
 **Düzeltmeler**
 - **native** Antigravity 2.41.0 ve 2.41.1 desteği eklendi; güncelleme sonrasında araç ipuçları ve kenar çubuğu sohbet listesi bozulduğu için eklenti arayüzünün yüklenmemesi sorunu giderildi (#648, #660, PR #651, PR #653)
 - **stability** Uyumluluk hatası sonrasında arayüz betiğinin arka planda tekrar tekrar enjekte edilmesi durdurularak bellek artışı ve istemci çökmesi önlendi (#661, PR #662)
 - **perf** Giriş kutusundaki parlayan çerçeve daraltıldığında, ekran dışına çıktığında veya pencere odak kaybettiğinde duraklatılır ve GPU kullanımını azaltmak için ayarlanan kare hızına uyar (#625)
-
-<details>
-<summary>v2.20.6 / v2.20.0</summary>
 
 ### v2.20.6
 

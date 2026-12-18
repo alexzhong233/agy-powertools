@@ -8,7 +8,7 @@
     <a href="https://github.com/WhiteBr1ck/agy-powertools/releases"><img src="https://img.shields.io/github/v/release/WhiteBr1ck/agy-powertools?label=Release&color=2563eb" height="20" alt="Release" /></a>
     <a href="https://github.com/WhiteBr1ck/agy-powertools/actions/workflows/ci.yml"><img src="https://img.shields.io/github/actions/workflow/status/WhiteBr1ck/agy-powertools/ci.yml?label=CI" height="20" alt="CI" /></a>
     <a href="../LICENSE"><img src="https://img.shields.io/github/license/WhiteBr1ck/agy-powertools?label=License&color=16a34a" height="20" alt="MIT License" /></a>
-    <img src="https://img.shields.io/badge/Antigravity-2.33--2.41%2B-0f172a" height="20" alt="Antigravity 2.33-2.41+" />
+    <img src="https://img.shields.io/badge/Antigravity-2.33--2.42%2B-0f172a" height="20" alt="Antigravity 2.33-2.42+" />
     <img src="https://img.shields.io/badge/Node.js-%3E%3D22.13-339933" height="20" alt="Node.js >= 22.13" />
     <img src="https://img.shields.io/badge/Platform-Windows%20%7C%20macOS%20%7C%20Linux%20%7C%20WSL2-475569" height="20" alt="Platform" />
   </p>
@@ -318,6 +318,18 @@ sh ./install.sh
 
 ## 更新日誌
 
+### v2.20.10
+
+**新功能**
+- **sidebar** 新增隱藏左側邊欄中「This computer / 本機」標籤後綴的開關（預設關閉），為本機專案標題留出更多顯示寬度 (PR #755)
+- **plugins** 社群伴生擴充目錄新增 Auto Skill（踩坑沉澱與漸進式 Skill 管理） (PR #727)
+
+**問題修復**
+- **linux** 適配 Antigravity 2.42.0 在 Linux 上將執行檔與桌面入口更名為 `antigravity-app` 的變更，修復更新後無法識別並啟動的問題 (#747, PR #754)
+- **preview** 修復 Office 文件預覽在文件屬性值中包含未跳脫 `>` 字元時解析失敗的問題 (PR #730)
+- **wsl** 修復 WSL 磁碟掛載路徑解析在磁碟機代號後缺少選項分隔符時的誤配問題 (PR #737)
+- **update** 修復版本號比較在遇到無效版本號時可能誤判新舊順序的問題 (PR #736)
+
 ### v2.20.9
 
 **新功能**
@@ -355,15 +367,15 @@ sh ./install.sh
 - **i18n** 區分中文介面中工作樹與對話選單的易混文案，潤飾英文介面並補全回退文字與單複數格式 (PR #641, PR #642)
 - **perf** 清理回覆計時紀錄中已失效的頁面節點並合併對話區頻繁重新整理，緩解長時間對話後的卡頓與記憶體增長 (#678)
 
+<details>
+<summary>v2.20.7 / v2.20.0</summary>
+
 ### v2.20.7
 
 **問題修復**
 - **native** 適配 Antigravity 2.41.0 與 2.41.1，修復升級後懸浮提示與側欄對話清單入口失效、外掛介面無法載入的問題 (#648, #660, PR #651, PR #653)
 - **stability** 遇到版本不相容時停止背景反覆重裝介面指令碼，避免外掛介面無法載入後導致用戶端記憶體持續上升甚至崩潰 (#661, PR #662)
 - **perf** 輸入框流光邊框在面板收合、捲動移出視野或視窗失焦時暫停繪製，並依設定的動畫幀率限頻以降低 GPU 佔用 (#625)
-
-<details>
-<summary>v2.20.6 / v2.20.0</summary>
 
 ### v2.20.6
 

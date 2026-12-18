@@ -8,7 +8,7 @@
     <a href="https://github.com/WhiteBr1ck/agy-powertools/releases"><img src="https://img.shields.io/github/v/release/WhiteBr1ck/agy-powertools?label=Release&color=2563eb" height="20" alt="Release" /></a>
     <a href="https://github.com/WhiteBr1ck/agy-powertools/actions/workflows/ci.yml"><img src="https://img.shields.io/github/actions/workflow/status/WhiteBr1ck/agy-powertools/ci.yml?label=CI" height="20" alt="CI" /></a>
     <a href="../LICENSE"><img src="https://img.shields.io/github/license/WhiteBr1ck/agy-powertools?label=License&color=16a34a" height="20" alt="MIT License" /></a>
-    <img src="https://img.shields.io/badge/Antigravity-2.33--2.41%2B-0f172a" height="20" alt="Antigravity 2.33-2.41+" />
+    <img src="https://img.shields.io/badge/Antigravity-2.33--2.42%2B-0f172a" height="20" alt="Antigravity 2.33-2.42+" />
     <img src="https://img.shields.io/badge/Node.js-%3E%3D22.13-339933" height="20" alt="Node.js >= 22.13" />
     <img src="https://img.shields.io/badge/Platform-Windows%20%7C%20macOS%20%7C%20Linux%20%7C%20WSL2-475569" height="20" alt="Platform" />
   </p>
@@ -318,6 +318,18 @@ sh ./install.sh
 
 ## บันทึกการเปลี่ยนแปลง
 
+### v2.20.10
+
+**ฟีเจอร์ใหม่**
+- **sidebar** เพิ่มตัวเลือก (ปิดเป็นค่าเริ่มต้น) สำหรับซ่อนป้ายต่อท้าย "This computer" ในชื่อโปรเจกต์และคำบรรยายแชทบนเครื่องในแถบด้านข้างซ้าย เพื่อเพิ่มพื้นที่แสดงชื่อโปรเจกต์ (PR #755)
+- **plugins** เพิ่ม Auto Skill (บันทึกบทเรียนจากปัญหาและจัดการ Skill แบบค่อยเป็นค่อยไป) ลงในรายการส่วนขยายเสริมจากชุมชน (PR #727)
+
+**แก้ไขบั๊ก**
+- **linux** รองรับการเปลี่ยนชื่อไฟล์รันและทางลัดเดสก์ท็อปบน Linux เป็น `antigravity-app` ใน Antigravity 2.42.0 ให้การตรวจจับและกู้คืนการเปิดใช้งานทำงานได้ตามปกติ (#747, PR #754)
+- **preview** แก้ไขการแสดงตัวอย่างเอกสาร Office ล้มเหลวเมื่อค่าแอตทริบิวต์ในเครื่องหมายคำพูดมีอักขระ `>` ที่ไม่ได้หลีก (PR #730)
+- **wsl** แก้ไขการอ่านจุดเมานต์ไดรฟ์ WSL ผิดพลาดเมื่อไม่มีตัวคั่นตัวเลือกต่อท้ายรากไดรฟ์ (PR #737)
+- **update** แก้ไขการเปรียบเทียบเวอร์ชันที่ตีความสตริงเวอร์ชันไม่ถูกต้องเป็นลำดับที่ถูกต้อง (PR #736)
+
 ### v2.20.9
 
 **ฟีเจอร์ใหม่**
@@ -355,15 +367,15 @@ sh ./install.sh
 - **i18n** ปรับข้อความเมนู worktree และบทสนทนาภาษาจีนให้ชัดเจนขึ้น ขัดเกลาข้อความภาษาอังกฤษ และแก้ข้อความสำรองกับรูปพหูพจน์ (PR #641, PR #642)
 - **perf** ล้างโหนดจับเวลาที่ไม่ได้ใช้งานแล้วและรวมการรีเฟรชหน้าจอแชตที่ถี่เกินไปเพื่อลดอาการหน่วงและการใช้หน่วยความจำในแชตยาว (#678)
 
+<details>
+<summary>v2.20.7 / v2.20.0</summary>
+
 ### v2.20.7
 
 **การแก้ไข**
 - **native** รองรับ Antigravity 2.41.0 และ 2.41.1 แก้ปัญหาป้ายคำอธิบายและรายการบทสนทนาในแถบข้างใช้งานไม่ได้จนหน้าปลั๊กอินไม่โหลดหลังอัปเกรด (#648, #660, PR #651, PR #653)
 - **stability** หยุดการฉีดสคริปต์หน้าจอซ้ำเมื่อเกิดข้อผิดพลาดความเข้ากันได้ เพื่อป้องกันไม่ให้หน่วยความจำเพิ่มขึ้นต่อเนื่องหรือไคลเอนต์หยุดทำงาน (#661, PR #662)
 - **perf** หยุดเรนเดอร์กรอบแสงช่องพิมพ์ชั่วคราวเมื่อพับเก็บ เลื่อนพ้นหน้าจอ หรือหน้าต่างไม่ได้โฟกัส และจำกัดเฟรมเรตตามที่ตั้งค่าไว้เพื่อลดภาระ GPU (#625)
-
-<details>
-<summary>v2.20.6 / v2.20.0</summary>
 
 ### v2.20.6
 
