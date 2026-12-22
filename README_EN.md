@@ -329,6 +329,57 @@ The extensions below are maintained and published independently by community aut
 
 ## Changelog
 
+### v2.21.0-beta.19
+
+**Bug Fixes**
+- **codex** Fix Codex external subagent file edits showing `(+0 -0)` by recovering actual added/removed line counts and diffs from local session logs, and show the change kind instead of fabricating `(+0 -0)` when counts are unavailable
+
+### v2.21.0-beta.18
+
+**Features**
+- **remote-control** Add live context ring, generation speed, TTFT, Overview turn details, task progress, and subagent stats for single-window Remote Control (`rc~`) conversations without SSH setup (#777)
+- **subagents** Show active and waiting external subagents inline in the single-row composer header with one-click jump to live output, and keep the composer working beam active (amber while waiting) (#772, #778)
+- **context** Add a 400K preset to the default Context Target setting and per-conversation switcher (#780)
+
+**Bug Fixes**
+- **remote-control** Fix sidebar beam, composer beam, hover preview, prefetch, branching, and draft scoping breaking on tilde-delimited Remote Control (`rc~`) conversation IDs (PR #776)
+- **sidebar** Reduce rendering work and cache sidebar monitor state to cut idle CPU and GPU usage when running beams and the monitor group are enabled (#785)
+- **install** Allow installing and updating on Windows when the user profile path is a directory junction or symlink pointing to a real non-ASCII home folder (#779)
+- **wsl** Fix WSL2 debug port discovery failing when the Windows username contains non-ASCII characters (PR #781)
+- **i18n** Add accurate static translations for "Message from parent agent" across all 13 languages (#784)
+
+### v2.21.0-beta.17
+
+**Features**
+- **subagents** Add opt-in settings (off by default) to expose all enabled account dropdown models to native subagents and workflows and customize `flash_lite`, `flash`, and `pro` tier mappings using built-in Antigravity quota
+
+**Bug Fixes**
+- **models** Merge legacy "Gemini 4 X" and current "Gemini X" model names into one canonical entry across Overview, Requests, Pricing, and filters (#771, PR #775)
+
+<details>
+<summary>v2.21.0-beta.16 / v2.20.0</summary>
+
+### v2.21.0-beta.16
+
+**Features**
+- **layout** Center the conversation and composer within the remaining width whenever the right Overview panel opens in wide windows (on by default, toggleable in Settings) (PR #760)
+- **sidebar** Add an opt-in confirmation dialog before archiving conversations or projects (off by default, focusing Cancel by default to prevent accidental archiving) (PR #768)
+- **motion** Enable the animation frame rate limit setting on Windows and Linux (default 0 follows display refresh rate) (PR #766)
+- **plugins** Add Delete Guard (two-layer delete guard for Turbo mode, currently Windows x64) to the community companion extension directory (PR #773)
+
+**Bug Fixes**
+- **pricing** Harden Google AI Studio pricing page parsing by filtering non-chat models and stripping inline storage prices (PR #765)
+- **webdav** Fix saving WebDAV passwords under WSL so it uses Windows Credential Manager instead of failing (#767, PR #769)
+
+### v2.21.0-beta.15
+
+**Bug Fixes**
+- **pricing** Support Antigravity 2.42.0 Gemini element display names without "4" and include built-in Gemini Helium official baseline pricing plus the 3x Carbon subscription quota multiplier for non-4 names, fixing blank costs and stalled quota budget estimates (#763, PR #762)
+- **routing** Recognize non-4 Gemini element display names alongside their matching backend response models so requests and turn summaries are no longer flagged as cross-family mismatches (#761, PR #762)
+- **accounts** Apply the same non-4 Gemini element model matching to free-tier guards and account model capability checks (PR #762)
+- **hooks** Disable the external wakeup hook whenever External Subagents is turned off so ordinary MCP tool calls avoid spawning an extra Node process (#757)
+- **i18n** Support Antigravity 2.42.0 official localized "Worked for" duration labels and local machine sidebar subtitles across languages
+
 ### v2.21.0-beta.14
 
 **Features**
@@ -392,9 +443,6 @@ The extensions below are maintained and published independently by community aut
 - **windows** Scan redirected Desktop, Public and Startup folders for Windows shortcuts, and restore only launch flags originally added by Powertools (#547, PR #690)
 - **perf** Reuse unchanged usage dashboard results across cache expiry instead of rebuilding downstream panel and sync caches (#679)
 - **perf** Release detached timing labels, narrow prompt menu and auto-collapse scans, and extract recent turns in reverse for intent prediction (#678)
-
-<details>
-<summary>v2.21.0-beta.11 / v2.20.0</summary>
 
 ### v2.21.0-beta.11
 

@@ -327,6 +327,57 @@ Las extensiones siguientes son mantenidas y publicadas de forma independiente po
 
 ## Registro de cambios
 
+### v2.21.0-beta.19
+
+**Correcciones**
+- **codex** Corregido el aviso `(+0 -0)` en ediciones de archivos del subagente Codex recuperando el conteo real de líneas y el diff desde los registros locales de sesión, mostrando el tipo de cambio cuando no haya conteo disponible
+
+### v2.21.0-beta.18
+
+**Novedades**
+- **remote-control** Telemetría en vivo para conversaciones Remote Control (`rc~`) en ventana única sin configurar SSH: anillo de contexto, velocidad, TTFT, detalles por turno, progreso y estadísticas de subagentes (#777)
+- **subagents** Mostrar subagentes externos activos o esperando respuesta en la barra superior de una sola línea del cuadro de entrada con acceso directo a la salida en vivo y sincronización del haz de actividad (#772, #778)
+- **context** Nuevo nivel 400K en el ajuste de Objetivo de contexto y en el selector por conversación (#780)
+
+**Correcciones**
+- **remote-control** Corregir fallos en el haz lateral, haz del cuadro de entrada, vista previa al pasar el cursor, precarga, bifurcación y borradores en IDs Remote Control (`rc~`) con virgulilla (PR #776)
+- **sidebar** Optimizar el renderizado y la caché de estado del haz lateral y del grupo de monitoreo para reducir notablemente el uso de CPU y GPU (#785)
+- **install** Permitir instalar y actualizar en Windows cuando el perfil de usuario es una unión o enlace simbólico a una carpeta real con caracteres no ASCII (#779)
+- **wsl** Corregir la detección del puerto de depuración en WSL2 cuando el nombre de usuario de Windows contiene caracteres no ASCII (PR #781)
+- **i18n** Corregir la traducción estática de «Message from parent agent» en los 13 idiomas (#784)
+
+### v2.21.0-beta.17
+
+**Novedades**
+- **subagents** Se añadieron opciones (desactivadas por defecto) para exponer todos los modelos habilitados del selector de tu cuenta a subagentes nativos y flujos de trabajo, además de personalizar los niveles `flash_lite`, `flash` y `pro` usando tu cuota integrada
+
+**Correcciones**
+- **models** Se unificaron los nombres antiguos "Gemini 4 X" y actuales "Gemini X" en un solo modelo en Resumen, Solicitudes, Precios y filtros (#771, PR #775)
+
+<details>
+<summary>v2.21.0-beta.16 / v2.20.0</summary>
+
+### v2.21.0-beta.16
+
+**Novedades**
+- **layout** Centra automáticamente la conversación y el cuadro de entrada en el ancho restante cuando el panel Resumen derecho se abre en ventanas anchas (activado por defecto, desactivable en Ajustes) (PR #760)
+- **sidebar** Se agregó una opción de diálogo de confirmación antes de archivar conversaciones o proyectos (desactivada por defecto, con el foco inicial en Cancelar) (PR #768)
+- **motion** Se habilitó el ajuste de límite de FPS de animaciones en Windows y Linux (0 por defecto sigue la tasa de refresco) (PR #766)
+- **plugins** Se agregó Delete Guard (protección en dos capas contra borrados accidentales en modo Turbo, actualmente Windows x64) al directorio de extensiones comunitarias (PR #773)
+
+**Correcciones**
+- **pricing** Se reforzó el análisis de la página de precios de Google AI Studio filtrando modelos ajenos al chat y precios de almacenamiento en línea (PR #765)
+- **webdav** Se corrigió el guardado de contraseñas WebDAV en WSL para usar correctamente el Administrador de credenciales de Windows (#767, PR #769)
+
+### v2.21.0-beta.15
+
+**Correcciones**
+- **pricing** Compatibilidad con nombres de modelos Gemini sin «4» de Antigravity 2.42.0 y tarifa base oficial integrada para Gemini Helium junto con el multiplicador 3x de cuota de Carbon, corrigiendo costos vacíos y estimaciones de cuota bloqueadas (#763, PR #762)
+- **routing** Reconocimiento de nombres Gemini sin «4» junto con sus modelos de respuesta reales para evitar falsos avisos de familia cruzada (#761, PR #762)
+- **accounts** Aplicación de la misma correspondencia a los controles de nivel gratuito y compatibilidad de modelos por cuenta (PR #762)
+- **hooks** Desactivación automática del gancho de activación cuando los subagentes externos están apagados para evitar iniciar Node en llamadas MCP normales (#757)
+- **i18n** Compatibilidad con las etiquetas oficiales multilingües de Antigravity 2.42.0 para duración de trabajo y ocultación del equipo local en la barra lateral
+
 ### v2.21.0-beta.14
 
 **Novedades**
@@ -390,9 +441,6 @@ Las extensiones siguientes son mantenidas y publicadas de forma independiente po
 - **windows** Incluye escritorios redirigidos, carpetas públicas y de inicio al escanear accesos directos de Windows, y al restaurar elimina solo los parámetros añadidos por Powertools (#547, PR #690)
 - **perf** Reutiliza el resultado sin cambios del panel de uso al vencer la caché para evitar reconstrucciones en cascada (#679)
 - **perf** Libera etiquetas de tiempo desconectadas, limita el escaneo del menú de prompts y el plegado automático, y extrae en orden inverso solo los últimos dos turnos para la predicción (#678)
-
-<details>
-<summary>v2.21.0-beta.11 / v2.20.0</summary>
 
 ### v2.21.0-beta.11
 

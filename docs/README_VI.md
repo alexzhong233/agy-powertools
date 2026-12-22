@@ -327,6 +327,57 @@ Các tiện ích dưới đây do tác giả cộng đồng duy trì và phát h
 
 ## Lịch sử phiên bản
 
+### v2.21.0-beta.19
+
+**Sửa lỗi**
+- **codex** Sửa lỗi các chỉnh sửa tệp của tác nhân phụ Codex hiển thị `(+0 -0)` bằng cách lấy lại số dòng thêm/xóa và nội dung diff thật từ nhật ký phiên cục bộ, đồng thời hiển thị loại thao tác khi chưa có số dòng
+
+### v2.21.0-beta.18
+
+**Tính năng mới**
+- **remote-control** Hỗ trợ đo lường trực tiếp cho hội thoại Remote Control (`rc~`) một cửa sổ không cần SSH: vòng ngữ cảnh, tốc độ, TTFT, chi tiết lượt trong Tổng quan, tiến độ và thống kê tác nhân phụ (#777)
+- **subagents** Hiển thị trạng thái tác nhân phụ bên ngoài đang chạy hoặc chờ phản hồi trên thanh một dòng phía trên ô nhập, bấm để mở đầu ra trực tiếp và đồng bộ dải sáng khung nhập (#772, #778)
+- **context** Thêm mức 400K vào cài đặt Mục tiêu ngữ cảnh và thanh chuyển nhanh theo từng hội thoại (#780)
+
+**Sửa lỗi**
+- **remote-control** Sửa lỗi dải sáng thanh bên, dải sáng ô nhập, xem trước khi di chuột, tải trước, phân nhánh và phạm vi bản nháp bị hỏng với ID Remote Control (`rc~`) chứa dấu ngã (PR #776)
+- **sidebar** Giảm chi phí vẽ lại và bổ sung bộ nhớ đệm trạng thái cho dải sáng thanh bên và nhóm theo dõi, hạ mạnh mức dùng CPU và GPU (#785)
+- **install** Sửa lỗi cài đặt và cập nhật trên Windows khi thư mục người dùng là liên kết thư mục trỏ tới thư mục thật chứa ký tự không phải ASCII (#779)
+- **wsl** Sửa lỗi tìm cổng gỡ lỗi trên WSL2 khi tên người dùng Windows chứa ký tự không phải ASCII (PR #781)
+- **i18n** Sửa bản dịch tĩnh cho "Message from parent agent" trên đủ 13 ngôn ngữ (#784)
+
+### v2.21.0-beta.17
+
+**Tính năng mới**
+- **subagents** Thêm tùy chọn (mặc định tắt) mở toàn bộ mô hình đang bật trong danh sách tài khoản cho tác nhân con gốc và quy trình làm việc, đồng thời tùy chỉnh ánh xạ mức `flash_lite`, `flash` và `pro` bằng hạn mức Antigravity sẵn có
+
+**Sửa lỗi**
+- **models** Gộp tên mô hình cũ "Gemini 4 X" và tên mới "Gemini X" thành một mục thống nhất trong Tổng quan, Yêu cầu, Bảng giá và bộ lọc (#771, PR #775)
+
+<details>
+<summary>v2.21.0-beta.16 / v2.20.0</summary>
+
+### v2.21.0-beta.16
+
+**Tính năng mới**
+- **layout** Tự động căn giữa nội dung trò chuyện và ô nhập theo phần chiều rộng còn lại khi mở bảng Tổng quan bên phải trên cửa sổ rộng (mặc định bật, có thể tắt trong Cài đặt) (PR #760)
+- **sidebar** Thêm tùy chọn hộp thoại xác nhận trước khi lưu trữ cuộc trò chuyện hoặc dự án (mặc định tắt, mặc định đặt tiêu điểm ở nút Hủy để tránh thao tác nhầm) (PR #768)
+- **motion** Mở tùy chọn giới hạn tốc độ khung hình hoạt ảnh trên Windows và Linux (mặc định 0 theo tần số quét màn hình) (PR #766)
+- **plugins** Thêm Delete Guard (bảo vệ chống xóa nhầm hai lớp cho chế độ Turbo, hiện hỗ trợ Windows x64) vào danh mục tiện ích cộng đồng (PR #773)
+
+**Sửa lỗi**
+- **pricing** Cải thiện trình phân tích trang giá Google AI Studio để lọc bỏ mô hình không phải trò chuyện và giá lưu trữ nội tuyến (PR #765)
+- **webdav** Sửa lỗi lưu mật khẩu WebDAV trong WSL để gọi đúng Windows Credential Manager (#767, PR #769)
+
+### v2.21.0-beta.15
+
+**Sửa lỗi**
+- **pricing** Hỗ trợ tên hiển thị mô hình Gemini không có số 4 trên Antigravity 2.42.0 và tích hợp sẵn giá chuẩn Gemini Helium cùng hệ số hạn mức 3x cho Carbon, khắc phục lỗi trống chi phí và không tính được ngân sách hạn mức (#763, PR #762)
+- **routing** Nhận diện tên Gemini không có số 4 cùng mô hình phản hồi tương ứng để không báo nhầm khác dòng mô hình (#761, PR #762)
+- **accounts** Áp dụng cùng quy tắc khớp tên cho kiểm tra gói miễn phí và khả năng hỗ trợ mô hình của tài khoản (PR #762)
+- **hooks** Tự động tắt hook đánh thức khi tắt tác nhân phụ ngoài để tránh khởi chạy thừa Node trong các lệnh gọi MCP thông thường (#757)
+- **i18n** Tương thích với nhãn thời lượng xử lý đa ngôn ngữ chính thức của Antigravity 2.42.0 và ẩn phụ đề máy cục bộ trên thanh bên
+
 ### v2.21.0-beta.14
 
 **Tính năng mới**
@@ -390,9 +441,6 @@ Các tiện ích dưới đây do tác giả cộng đồng duy trì và phát h
 - **windows** Mở rộng quét lối tắt Windows sang màn hình nền chuyển hướng, thư mục công cộng và khởi động cùng hệ thống; khi khôi phục chỉ gỡ tham số do Powertools thêm vào (#547, PR #690)
 - **perf** Tái sử dụng kết quả thống kê cũ khi bộ nhớ đệm hết hạn mà dữ liệu không đổi, tránh dựng lại hàng loạt bộ nhớ đệm phía sau (#679)
 - **perf** Giải phóng nhãn thời gian đã gỡ khỏi trang, thu hẹp phạm vi quét menu lời nhắc và tự động thu gọn, đồng thời đọc ngược hai lượt gần nhất cho dự đoán ý định (#678)
-
-<details>
-<summary>v2.21.0-beta.11 / v2.20.0</summary>
 
 ### v2.21.0-beta.11
 

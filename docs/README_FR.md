@@ -327,6 +327,57 @@ Les extensions ci-dessous sont maintenues et publiées indépendamment par des a
 
 ## Historique des versions
 
+### v2.21.0-beta.19
+
+**Corrections**
+- **codex** Correction de l’affichage `(+0 -0)` lors des modifications de fichiers par le sous-agent Codex en récupérant les vraies lignes ajoutées/supprimées et le diff depuis les journaux locaux, avec affichage du type d’opération en l’absence de comptage
+
+### v2.21.0-beta.18
+
+**Nouveautés**
+- **remote-control** Ajout en direct de l’anneau de contexte, de la vitesse, du TTFT, des détails de tour, de la progression et des statistiques de sous-agents pour les sessions Remote Control (`rc~`) sans configuration SSH (#777)
+- **subagents** Affichage en ligne des sous-agents externes actifs ou en attente de réponse dans la barre supérieure du compositeur avec accès direct à la sortie en direct et maintien du faisceau lumineux (#772, #778)
+- **context** Ajout du palier 400K dans le réglage Objectif de contexte et le sélecteur par conversation (#780)
+
+**Corrections**
+- **remote-control** Correction des effets lumineux, aperçus au survol, préchargements, branches et brouillons interrompus sur les identifiants Remote Control (`rc~`) contenant des tildes (PR #776)
+- **sidebar** Réduction de la charge de rendu et mise en cache de l’état du moniteur latéral pour baisser l’utilisation CPU et GPU (#785)
+- **install** Prise en charge de l’installation et de la mise à jour sous Windows lorsque le dossier profil utilisateur est une jonction vers un dossier réel non ASCII (#779)
+- **wsl** Correction de la détection du port de débogage sous WSL2 lorsque le nom d’utilisateur Windows contient des caractères non ASCII (PR #781)
+- **i18n** Correction des traductions statiques de « Message from parent agent » dans les 13 langues (#784)
+
+### v2.21.0-beta.17
+
+**Nouveautés**
+- **subagents** Ajout d'options désactivées par défaut pour ouvrir tous les modèles activés du menu aux sous-agents natifs et workflows, et personnaliser les paliers `flash_lite`, `flash` et `pro` avec votre quota Antigravity intégré
+
+**Corrections**
+- **models** Fusion des noms de modèles anciens « Gemini 4 X » et actuels « Gemini X » en une seule entrée dans Aperçu, Requêtes, Tarifs et les filtres (#771, PR #775)
+
+<details>
+<summary>v2.21.0-beta.16 / v2.20.0</summary>
+
+### v2.21.0-beta.16
+
+**Nouveautés**
+- **layout** Centrage automatique de la conversation et de la zone de saisie dans l'espace restant lorsque le panneau Aperçu s'ouvre dans une fenêtre large (activé par défaut, désactivable dans les paramètres) (PR #760)
+- **sidebar** Ajout d'une boîte de dialogue de confirmation avant l'archivage d'une conversation ou d'un projet (désactivée par défaut, focus par défaut sur Annuler) (PR #768)
+- **motion** Activation du réglage de limite de fréquence d'images d'animation sur Windows et Linux (0 par défaut suit le taux de rafraîchissement) (PR #766)
+- **plugins** Ajout de Delete Guard (protection à deux niveaux contre la suppression en mode Turbo, actuellement Windows x64) au catalogue d'extensions compagnon (PR #773)
+
+**Corrections**
+- **pricing** Amélioration de l'analyse de la page tarifaire Google AI Studio en filtrant les modèles hors chat et les tarifs de stockage en ligne (PR #765)
+- **webdav** Correction de l'enregistrement du mot de passe WebDAV sous WSL afin d'utiliser le Gestionnaire d'informations d'identification Windows (#767, PR #769)
+
+### v2.21.0-beta.15
+
+**Corrections**
+- **pricing** Prise en charge des noms Gemini sans « 4 » dans Antigravity 2.42.0 et ajout du tarif de référence Gemini Helium ainsi que du multiplicateur de quota 3x Carbon, corrigeant les coûts vides et le calcul de budget bloqué (#763, PR #762)
+- **routing** Reconnaissance des noms Gemini sans « 4 » avec leurs modèles de réponse correspondants pour supprimer les faux avis de modèle croisé (#761, PR #762)
+- **accounts** Application de la même correspondance aux vérifications de compatibilité des comptes et de niveau gratuit (PR #762)
+- **hooks** Désactivation automatique du crochet de réveil lorsque les sous-agents externes sont désactivés pour éviter les lancements Node inutiles sur les appels MCP (#757)
+- **i18n** Compatibilité avec les libellés officiels multilingues d'Antigravity 2.42.0 pour la durée de travail et le masquage du sous-titre local dans la barre latérale
+
 ### v2.21.0-beta.14
 
 **Nouveautés**
@@ -390,9 +441,6 @@ Les extensions ci-dessous sont maintenues et publiées indépendamment par des a
 - **windows** Analyser aussi les bureaux redirigés, dossiers publics et dossiers de démarrage pour les raccourcis Windows, et ne retirer lors de la restauration que les options ajoutées par Powertools (#547, PR #690)
 - **perf** Réutiliser le résultat inchangé du tableau de bord après expiration du cache pour éviter de reconstruire inutilement les caches en aval (#679)
 - **perf** Libérer les étiquettes de durée détachées, cibler les analyses du menu de prompts et du repli automatique, et lire les derniers tours en ordre inverse pour la prédiction (#678)
-
-<details>
-<summary>v2.21.0-beta.11 / v2.20.0</summary>
 
 ### v2.21.0-beta.11
 

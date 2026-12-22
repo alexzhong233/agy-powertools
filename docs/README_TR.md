@@ -327,6 +327,57 @@ Aşağıdaki uzantılar topluluk yazarları tarafından bağımsız olarak geli�
 
 ## Sürüm Notları
 
+### v2.21.0-beta.19
+
+**Hata Düzeltmeleri**
+- **codex** Codex harici alt ajanının dosya düzenlemelerinde `(+0 -0)` göstermesi düzeltildi: gerçek eklenen/silinen satır sayıları ve farklar yerel oturum kayıtlarından alınır, sayı yoksa işlem türü gösterilir
+
+### v2.21.0-beta.18
+
+**Yeni Özellikler**
+- **remote-control** Tek pencereli Remote Control (`rc~`) oturumları için SSH kurulumu olmadan canlı bağlam halkası, üretim hızı, TTFT, Genel Bakış tur detayları, görev ilerlemesi ve alt ajan istatistikleri eklendi (#777)
+- **subagents** Arka planda çalışan veya yanıt bekleyen harici alt ajanlar giriş kutusu üstündeki tek satırlık çubukta gösterilir, tek tıkla canlı çıktıyı açar ve giriş ışığıyla eşzamanlı çalışır (#772, #778)
+- **context** Bağlam Hedefi varsayılan ayarına ve sohbet içi geçiş çubuğuna 400K seçeneği eklendi (#780)
+
+**Hata Düzeltmeleri**
+- **remote-control** Tilde içeren Remote Control (`rc~`) sohbet kimliklerinde kenar çubuğu ışığı, giriş ışığı, üzerine gelme önizlemesi, ön yükleme, dallanma ve taslak ayrımının bozulması düzeltildi (PR #776)
+- **sidebar** Kenar çubuğu çalışma ışığı ve izleme grubunun çizim yükü ile durum önbelleği iyileştirilerek CPU ve GPU kullanımı belirgin biçimde düşürüldü (#785)
+- **install** Windows kullanıcı klasörü ASCII dışı gerçek bir dizine bağlanan dizin bağlantısı olduğunda kurulum ve uygulama içi güncellemenin başarısız olması düzeltildi (#779)
+- **wsl** WSL2 ortamında Windows kullanıcı adı ASCII dışı karakter içerdiğinde hata ayıklama bağlantı noktası yolunun çözülememesi düzeltildi (PR #781)
+- **i18n** 13 dilin tamamında "Message from parent agent" sabit çevirisi düzeltildi (#784)
+
+### v2.21.0-beta.17
+
+**Yeni Özellikler**
+- **subagents** Hesap seçicisindeki tüm etkin modelleri yerel alt ajanlara ve iş akışlarına açmak ve `flash_lite`, `flash` ile `pro` kademelerini yerleşik Antigravity kotanızla özelleştirmek için isteğe bağlı ayarlar eklendi (varsayılan kapalı)
+
+**Hata Düzeltmeleri**
+- **models** Eski "Gemini 4 X" ve güncel "Gemini X" model adları Özet, İstekler, Fiyatlar ve filtrelerde tek bir model altında birleştirildi (#771, PR #775)
+
+<details>
+<summary>v2.21.0-beta.16 / v2.20.0</summary>
+
+### v2.21.0-beta.16
+
+**Yeni Özellikler**
+- **layout** Geniş pencerelerde sağdaki Özet paneli açıldığında sohbeti ve giriş kutusunu kalan genişlikte otomatik ortalar (varsayılan açık, Ayarlar içinden kapatılabilir) (PR #760)
+- **sidebar** Sohbetleri veya projeleri arşivlemeden önce onay penceresi gösterme seçeneği eklendi (varsayılan kapalı, yanlışlıkla arşivlemeyi önlemek için odak İptal düğmesinde başlar) (PR #768)
+- **motion** Animasyon kare hızı sınırı ayarı Windows ve Linux için de etkinleştirildi (varsayılan 0 ekran yenileme hızını izler) (PR #766)
+- **plugins** Topluluk yardımcı eklenti dizinine Delete Guard (Turbo modu için iki katmanlı silme koruması, şu an Windows x64) eklendi (PR #773)
+
+**Hata Düzeltmeleri**
+- **pricing** Google AI Studio fiyat sayfası ayrıştırması sohbet dışı modelleri filtreleyecek ve satır içi depolama fiyatlarını ayıklayacak şekilde iyileştirildi (PR #765)
+- **webdav** WSL altında WebDAV parolasının Windows Kimlik Bilgisi Yöneticisine kaydedilememesi sorunu giderildi (#767, PR #769)
+
+### v2.21.0-beta.15
+
+**Hata Düzeltmeleri**
+- **pricing** Antigravity 2.42.0 sürümündeki "4" içermeyen Gemini model adları ve yerleşik Gemini Helium resmi taban fiyatı ile Carbon 3x kota çarpanı desteklenerek boş maliyet ve duran kota bütçesi hesabı düzeltildi (#763, PR #762)
+- **routing** "4" içermeyen Gemini görünen adları eşleşen yanıt modelleriyle birlikte tanınarak hatalı çapraz aile uyarıları giderildi (#761, PR #762)
+- **accounts** Aynı eşleştirme ücretsiz hesap korumalarına ve hesap model uyumluluk kontrollerine uygulandı (PR #762)
+- **hooks** Harici alt ajanlar kapalıyken uyandırma kancası otomatik devre dışı bırakılarak normal MCP çağrılarındaki gereksiz Node başlatmaları önlendi (#757)
+- **i18n** Antigravity 2.42.0 resmi çok dilli çalışma süresi etiketleri ve kenar çubuğu yerel bilgisayar alt başlığı gizleme desteği eklendi
+
 ### v2.21.0-beta.14
 
 **Yeni Özellikler**
@@ -390,9 +441,6 @@ Aşağıdaki uzantılar topluluk yazarları tarafından bağımsız olarak geli�
 - **windows** Windows kısayol taraması yönlendirilmiş masaüstü, ortak ve başlangıç klasörlerini kapsayacak şekilde genişletildi; geri yüklemede yalnızca Powertools tarafından eklenen parametreler kaldırılır (#547, PR #690)
 - **perf** Kullanım özeti önbelleği süresi dolduğunda veri değişmediyse mevcut sonuç referansı yeniden kullanılarak zincirleme yeniden oluşturma önlendi (#679)
 - **perf** Sayfadan ayrılan süre etiketleri temizlendi, istem menüsü ve otomatik daraltma tarama alanı daraltıldı ve niyet tahmini için yalnızca son iki tur tersten okunur hale getirildi (#678)
-
-<details>
-<summary>v2.21.0-beta.11 / v2.20.0</summary>
 
 ### v2.21.0-beta.11
 
