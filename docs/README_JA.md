@@ -8,7 +8,7 @@
     <a href="https://github.com/WhiteBr1ck/agy-powertools/releases"><img src="https://img.shields.io/github/v/release/WhiteBr1ck/agy-powertools?label=Release&color=2563eb" height="20" alt="Release" /></a>
     <a href="https://github.com/WhiteBr1ck/agy-powertools/actions/workflows/ci.yml"><img src="https://img.shields.io/github/actions/workflow/status/WhiteBr1ck/agy-powertools/ci.yml?label=CI" height="20" alt="CI" /></a>
     <a href="../LICENSE"><img src="https://img.shields.io/github/license/WhiteBr1ck/agy-powertools?label=License&color=16a34a" height="20" alt="MIT License" /></a>
-    <img src="https://img.shields.io/badge/Antigravity-2.33--2.42%2B-0f172a" height="20" alt="Antigravity 2.33-2.42+" />
+    <img src="https://img.shields.io/badge/Antigravity-2.33--2.43%2B-0f172a" height="20" alt="Antigravity 2.33-2.43+" />
     <img src="https://img.shields.io/badge/Node.js-%3E%3D22.13-339933" height="20" alt="Node.js >= 22.13" />
     <img src="https://img.shields.io/badge/Platform-Windows%20%7C%20macOS%20%7C%20Linux%20%7C%20WSL2-475569" height="20" alt="Platform" />
   </p>
@@ -318,6 +318,61 @@ sh ./install.sh
 
 ## 変更履歴
 
+### v2.20.19
+
+**不具合修正**
+- **translate** 思考の終了後にブロック全体が再翻訳される問題を修正。翻訳済みの段落は保持し、不足分だけを翻訳します (#822)
+- **remote-control** 長い Remote Control 会話でコンテキスト、速度、使用量が表示されない問題を修正。極端に長い会話では引き続き表示されない場合があります (PR #810)
+
+### v2.20.18
+
+**不具合修正**
+- **compat** Antigravity 2.43.0 の設定行コンポーネント変更に対応し、アップデート後に互換性保護が作動してプラグインを読み込めなくなる問題を修正 (#817, #819, PR #812)
+- **i18n** Antigravity 2.42+ / 2.43.0 の公式多言語 UI におけるサイドバーグループ表示の同期、右クリックメニュー、最終回答のみコピー、ライブ状態取得、およびトルコ語の所要時間ラベル認識を修正 (PR #821)
+
+### v2.20.17
+
+**不具合修正**
+- **overview** クォータ更新中も現在の週間集計期間を保持し、概要ページの週間使用量が当日集計と週間集計の間でちらつく不具合を修正
+
+<details>
+<summary>v2.20.16 / v2.20.0</summary>
+
+### v2.20.16
+
+**新機能**
+- **plugins** コミュニティ連携拡張カタログに Project Style（プロジェクト別の配色、アイコン、未読バッジ設定、PR #791）および Command Hang Guard（バックグラウンドコマンドの通知タイムアウトを上限管理して無応答を防止、PR #808）を追加
+
+**不具合修正**
+- **settings** 翻訳セクション上部に「翻訳エンジン」と「翻訳先の言語」を集約し、3 つのサブパネル内の重複メニューと非 AI エンジン時の空パネルを削除 (#807)
+- **quota** 同一サイクル内で週間クォータのリセット時刻がわずかに前後した際にサイクル開始時刻を誤算する不具合を修正
+- **accounts** Antigravity 2.40 の統合ログイン認証ファイル形式に対応し、アカウント切替と Remote-SSH クォータ取得を修正 (#655)
+- **sidebar** 終了済み会話や残留サブエージェントの稼働状態を抑止し、サイドバーの稼働エフェクトやバッジが消えずに残る不具合を修正 (PR #792)
+- **sidebar** 起動時にサイドバーの描画が遅れた場合でもプロジェクトごとの表示会話数上限を再適用するよう修正 (#800, PR #804)
+- **providers** カスタムプロバイダーの API キー上限を 512 文字から 8192 文字へ引き上げ、不正な保存項目をスキップした際に警告を出力 (#801, PR #802)
+- **intent** 入力予測で Gemini 推論モデルの出力トークン上限を引き上げ、推論消費により候補が空になる不具合を修正 (#795, PR #796)
+- **macos** リネームや再パッケージされた Antigravity.app をファイル名だけでなくアプリ識別子でも検出するよう修正 (PR #786)
+
+### v2.20.15
+
+**不具合修正**
+- **codex** Codex 外部サブエージェントのファイル編集が `(+0 -0)` と表示される不具合を修正し、ローカルセッション記録から実際の増減行数と差分を復元（取得不可時は操作種別を表示）
+
+### v2.20.14
+
+**新機能**
+- **remote-control** SSH 設定なしで単一ウィンドウの Remote Control（`rc~`）会話のコンテキストリング、生成速度、TTFT、概要のターン明細、進捗、サブエージェント統計をリアルタイム表示 (#777)
+- **subagents** 外部サブエージェントが実行中または返信待ちのとき、入力欄上部の単一行バーに状態を表示してワンクリックでライブ出力を開き、入力欄ビームも連動 (#772, #778)
+- **context** 「コンテキスト目標」設定と会話ごとの切替バーに 400K プリセットを追加 (#780)
+- **providers** OpenCode Go リクエストに分離セッション識別子を自動付与し、プロバイダー側の制限を回避 (#527, #783)
+
+**不具合修正**
+- **remote-control** チルダを含む Remote Control（`rc~`）会話 ID でサイドバービーム、入力欄ビーム、ホバープレビュー、プリフェッチ、分岐、下書き範囲が途切れる不具合を修正 (PR #776)
+- **sidebar** サイドバー実行中ビームと監視グループの描画負荷と状態キャッシュを最適化し、継続描画による CPU と GPU 負荷を大幅に削減 (#785)
+- **install** Windows でユーザーホームが非 ASCII の実ディレクトリを指すジャンクションの場合にインストールや更新が失敗する不具合を修正 (#779)
+- **wsl** WSL2 環境で Windows ユーザー名に非 ASCII 文字が含まれるとデバッグポートの検出に失敗する不具合を修正 (PR #781)
+- **i18n** 全 13 言語で「Message from parent agent」の静的翻訳を修正 (#784)
+
 ### v2.20.13
 
 **不具合修正**
@@ -341,9 +396,6 @@ sh ./install.sh
 - **accounts** 「4」なしの Gemini モデル名を無料アカウント制限とモデル対応判定に適用 (PR #762)
 - **hooks** 外部サブエージェント無効時にウェイクアップフックを自動停止し、通常の MCP ツール呼び出しでの不要な Node 起動を解消 (#757)
 - **i18n** Antigravity 2.42.0 公式多言語の作業時間ラベルおよびサイドバーのローカル端末表記の非表示に対応
-
-<details>
-<summary>v2.20.10 / v2.20.0</summary>
 
 ### v2.20.10
 

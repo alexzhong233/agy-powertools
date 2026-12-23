@@ -8,7 +8,7 @@
     <a href="https://github.com/WhiteBr1ck/agy-powertools/releases"><img src="https://img.shields.io/github/v/release/WhiteBr1ck/agy-powertools?label=Release&color=2563eb" height="20" alt="Release" /></a>
     <a href="https://github.com/WhiteBr1ck/agy-powertools/actions/workflows/ci.yml"><img src="https://img.shields.io/github/actions/workflow/status/WhiteBr1ck/agy-powertools/ci.yml?label=CI" height="20" alt="CI" /></a>
     <a href="LICENSE"><img src="https://img.shields.io/github/license/WhiteBr1ck/agy-powertools?label=License&color=16a34a" height="20" alt="MIT License" /></a>
-    <img src="https://img.shields.io/badge/Antigravity-2.33--2.42%2B-0f172a" height="20" alt="Antigravity 2.33-2.42+" />
+    <img src="https://img.shields.io/badge/Antigravity-2.33--2.43%2B-0f172a" height="20" alt="Antigravity 2.33-2.43+" />
     <img src="https://img.shields.io/badge/Node.js-%3E%3D22.13-339933" height="20" alt="Node.js >= 22.13" />
     <img src="https://img.shields.io/badge/Platform-Windows%20%7C%20macOS%20%7C%20Linux%20%7C%20WSL2-475569" height="20" alt="Platform" />
   </p>
@@ -320,6 +320,61 @@ The extensions below are maintained and published independently by community aut
 
 ## Changelog
 
+### v2.20.19
+
+**Bug Fixes**
+- **translate** Fix whole thinking blocks being translated again after thinking ends. Finished paragraphs are kept and only missing ones are translated (#822)
+- **remote-control** Fix long Remote Control conversations not showing context, speed, and usage. Extremely long conversations may still not show them (PR #810)
+
+### v2.20.18
+
+**Bug Fixes**
+- **compat** Support the updated Antigravity 2.43.0 settings row structure, fixing the compatibility guard error that blocked plugin startup after updating (#817, #819, PR #812)
+- **i18n** Support Antigravity 2.42+ / 2.43.0 official localized UI for sidebar group styling, conversation right-click menus, Copy final answer only, live session state detection, and Turkish duration labels (PR #821)
+
+### v2.20.17
+
+**Bug Fixes**
+- **overview** Keep the active weekly cycle window steady during quota refreshes so the Overview page no longer flickers between today's usage and the full weekly range
+
+<details>
+<summary>v2.20.16 / v2.20.0</summary>
+
+### v2.20.16
+
+**Features**
+- **plugins** Add Project Style (per-project gradients, icons, and unread badges, PR #791) and Command Hang Guard (bounds background command notification timeouts to prevent silent stalls, PR #808) to the community companion extension directory
+
+**Bug Fixes**
+- **settings** Hoist the shared Translation Engine and Target Language controls to the top of the Translation group, removing duplicate dropdowns from the three sub-panels and hiding the empty title drawer under non-AI engines (#807)
+- **quota** Prevent slight upstream reset-time drift within the same cycle from miscalculating the weekly quota cycle start time
+- **accounts** Support Antigravity 2.40 unified login token files so multi-account switching and Remote-SSH quota lookup stay functional (#655)
+- **sidebar** Suppress stale running states from finished conversations and leftover subagents so sidebar running beams and badges do not stay stuck (PR #792)
+- **sidebar** Retry applying the per-project visible conversation limit when the sidebar mounts late after startup (#800, PR #804)
+- **providers** Raise the custom provider API key limit from 512 to 8192 characters and log a warning when skipping invalid stored entries (#801, PR #802)
+- **intent** Increase the output token budget for Gemini reasoning models in composer intent prediction so internal thinking does not leave empty suggestions (#795, PR #796)
+- **macos** Detect renamed or repackaged Antigravity app bundles by app identifier rather than filename alone (PR #786)
+
+### v2.20.15
+
+**Bug Fixes**
+- **codex** Fix Codex external subagent file edits showing `(+0 -0)` by recovering actual added/removed line counts and diffs from local session logs, and show the change kind instead of fabricating `(+0 -0)` when counts are unavailable
+
+### v2.20.14
+
+**Features**
+- **remote-control** Add live context ring, generation speed, TTFT, Overview turn details, task progress, and subagent stats for single-window Remote Control (`rc~`) conversations without SSH setup (#777)
+- **subagents** Show active and waiting external subagents inline in the single-row composer header with one-click jump to live output, and keep the composer working beam active (amber while waiting) (#772, #778)
+- **context** Add a 400K preset to the default Context Target setting and per-conversation switcher (#780)
+- **providers** Attach isolated session routing headers for OpenCode Go requests to avoid provider rate-limit rejections (#527, #783)
+
+**Bug Fixes**
+- **remote-control** Fix sidebar beam, composer beam, hover preview, prefetch, branching, and draft scoping breaking on tilde-delimited Remote Control (`rc~`) conversation IDs (PR #776)
+- **sidebar** Reduce rendering work and cache sidebar monitor state to cut idle CPU and GPU usage when running beams and the monitor group are enabled (#785)
+- **install** Allow installing and updating on Windows when the user profile path is a directory junction or symlink pointing to a real non-ASCII home folder (#779)
+- **wsl** Fix WSL2 debug port discovery failing when the Windows username contains non-ASCII characters (PR #781)
+- **i18n** Add accurate static translations for "Message from parent agent" across all 13 languages (#784)
+
 ### v2.20.13
 
 **Bug Fixes**
@@ -343,9 +398,6 @@ The extensions below are maintained and published independently by community aut
 - **accounts** Apply the same non-4 Gemini element model matching to free-tier guards and account model capability checks (PR #762)
 - **hooks** Disable the external wakeup hook whenever External Subagents is turned off so ordinary MCP tool calls avoid spawning an extra Node process (#757)
 - **i18n** Support Antigravity 2.42.0 official localized "Worked for" duration labels and local machine sidebar subtitles across languages
-
-<details>
-<summary>v2.20.10 / v2.20.0</summary>
 
 ### v2.20.10
 

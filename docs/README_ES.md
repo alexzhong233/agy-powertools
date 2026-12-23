@@ -8,7 +8,7 @@
     <a href="https://github.com/WhiteBr1ck/agy-powertools/releases"><img src="https://img.shields.io/github/v/release/WhiteBr1ck/agy-powertools?label=Release&color=2563eb" height="20" alt="Release" /></a>
     <a href="https://github.com/WhiteBr1ck/agy-powertools/actions/workflows/ci.yml"><img src="https://img.shields.io/github/actions/workflow/status/WhiteBr1ck/agy-powertools/ci.yml?label=CI" height="20" alt="CI" /></a>
     <a href="../LICENSE"><img src="https://img.shields.io/github/license/WhiteBr1ck/agy-powertools?label=License&color=16a34a" height="20" alt="Licencia MIT" /></a>
-    <img src="https://img.shields.io/badge/Antigravity-2.33--2.42%2B-0f172a" height="20" alt="Antigravity 2.33-2.42+" />
+    <img src="https://img.shields.io/badge/Antigravity-2.33--2.43%2B-0f172a" height="20" alt="Antigravity 2.33-2.43+" />
     <img src="https://img.shields.io/badge/Node.js-%3E%3D22.13-339933" height="20" alt="Node.js >= 22.13" />
     <img src="https://img.shields.io/badge/Platform-Windows%20%7C%20macOS%20%7C%20Linux%20%7C%20WSL2-475569" height="20" alt="Plataforma" />
   </p>
@@ -318,6 +318,61 @@ Las extensiones siguientes son mantenidas y publicadas de forma independiente po
 
 ## Registro de cambios
 
+### v2.20.19
+
+**Correcciones**
+- **translate** Se corrige la retraducción completa de los bloques de razonamiento al terminar. Los párrafos ya traducidos se conservan y solo se traducen los que faltan (#822)
+- **remote-control** Se corrige la falta de contexto, velocidad y uso en conversaciones largas de Remote Control. En conversaciones extremadamente largas aún pueden no mostrarse (PR #810)
+
+### v2.20.18
+
+**Correcciones**
+- **compat** Adaptación a la nueva estructura de filas de ajustes en Antigravity 2.43.0 para corregir el bloqueo por compatibilidad al iniciar el plugin tras actualizar (#817, #819, PR #812)
+- **i18n** Compatibilidad con la interfaz multilingüe oficial de Antigravity 2.42+ / 2.43.0 para estilos de grupos laterales, menú contextual, copiar solo la respuesta final, estado en vivo y etiquetas de duración en turco (PR #821)
+
+### v2.20.17
+
+**Correcciones**
+- **overview** Se mantiene estable el rango semanal activo al actualizar la cuota para evitar que la vista general parpadee entre el uso de hoy y el de toda la semana
+
+<details>
+<summary>v2.20.16 / v2.20.0</summary>
+
+### v2.20.16
+
+**Novedades**
+- **plugins** Añadidos Project Style (degradados, iconos e insignias por proyecto, PR #791) y Command Hang Guard (limita los tiempos de notificación de comandos en segundo plano para evitar bloqueos silenciosos, PR #808) al directorio de extensiones comunitarias
+
+**Correcciones**
+- **settings** Motor de traducción e idioma de destino unificados en la parte superior del grupo Traducción, eliminando selectores duplicados en los tres subpaneles y ocultando el panel vacío de títulos sin motor IA (#807)
+- **quota** Corregido el cálculo del inicio del ciclo semanal cuando la hora de reinicio fluctúa ligeramente dentro del mismo ciclo
+- **accounts** Compatibilidad con los archivos unificados de tokens de sesión de Antigravity 2.40 para el cambio de cuentas y las cuotas en Remote-SSH (#655)
+- **sidebar** Suprimidos los estados activos residuales de conversaciones finalizadas y subagentes colgados para evitar que los indicadores de la barra lateral queden atascados (PR #792)
+- **sidebar** Reintento automático del límite de conversaciones visibles por proyecto cuando la barra lateral se monta tarde al iniciar (#800, PR #804)
+- **providers** Ampliado el límite de longitud de claves API personalizadas de 512 a 8192 caracteres con aviso al omitir entradas guardadas no válidas (#801, PR #802)
+- **intent** Aumentado el límite de tokens de salida para modelos de razonamiento Gemini en la predicción de intención para evitar sugerencias vacías (#795, PR #796)
+- **macos** Reconocimiento de aplicaciones Antigravity renombradas o reempaquetadas mediante su identificador de aplicación y no solo por el nombre del archivo (PR #786)
+
+### v2.20.15
+
+**Correcciones**
+- **codex** Corregido el aviso `(+0 -0)` en ediciones de archivos del subagente Codex recuperando el conteo real de líneas y el diff desde los registros locales de sesión, mostrando el tipo de cambio cuando no haya conteo disponible
+
+### v2.20.14
+
+**Novedades**
+- **remote-control** Telemetría en vivo para conversaciones Remote Control (`rc~`) en ventana única sin configurar SSH: anillo de contexto, velocidad, TTFT, detalles por turno, progreso y estadísticas de subagentes (#777)
+- **subagents** Mostrar subagentes externos activos o esperando respuesta en la barra superior de una sola línea del cuadro de entrada con acceso directo a la salida en vivo y sincronización del haz de actividad (#772, #778)
+- **context** Nuevo nivel 400K en el ajuste de Objetivo de contexto y en el selector por conversación (#780)
+- **providers** Añadir cabeceras de sesión aisladas en solicitudes de OpenCode Go para evitar rechazos por límite de tasa (#527, #783)
+
+**Correcciones**
+- **remote-control** Corregir fallos en el haz lateral, haz del cuadro de entrada, vista previa al pasar el cursor, precarga, bifurcación y borradores en IDs Remote Control (`rc~`) con virgulilla (PR #776)
+- **sidebar** Optimizar el renderizado y la caché de estado del haz lateral y del grupo de monitoreo para reducir notablemente el uso de CPU y GPU (#785)
+- **install** Permitir instalar y actualizar en Windows cuando el perfil de usuario es una unión o enlace simbólico a una carpeta real con caracteres no ASCII (#779)
+- **wsl** Corregir la detección del puerto de depuración en WSL2 cuando el nombre de usuario de Windows contiene caracteres no ASCII (PR #781)
+- **i18n** Corregir la traducción estática de «Message from parent agent» en los 13 idiomas (#784)
+
 ### v2.20.13
 
 **Correcciones**
@@ -341,9 +396,6 @@ Las extensiones siguientes son mantenidas y publicadas de forma independiente po
 - **accounts** Aplicación de la misma correspondencia a los controles de nivel gratuito y compatibilidad de modelos por cuenta (PR #762)
 - **hooks** Desactivación automática del gancho de activación cuando los subagentes externos están apagados para evitar iniciar Node en llamadas MCP normales (#757)
 - **i18n** Compatibilidad con las etiquetas oficiales multilingües de Antigravity 2.42.0 para duración de trabajo y ocultación del equipo local en la barra lateral
-
-<details>
-<summary>v2.20.10 / v2.20.0</summary>
 
 ### v2.20.10
 

@@ -988,6 +988,55 @@ test('native-bindings resolves 2.41.0 localized sidebarItems via type:"show-more
   assert.equal(resolvedNone.bindings.sidebarItems, undefined);
 });
 
+test('native-bindings resolves 2.43.0 UP SettingRow uniquely when text-input wrapper row also exists', () => {
+  const bindingsSource = readFileSync(new URL('../lib/native-bindings.js', import.meta.url), 'utf8');
+  const buildCtx = extraGlobals => {
+    const Sy = () => null; Sy.displayName = 'CompactTooltipBaseUi';
+    const ctx = vm.createContext({
+      React: {},
+      createFileRoute: () => opts => opts,
+      HC: () => ({ defaultOpen: 1, matchTriggerWidth: 1, disableMobileSheet: 1 }),
+      IC: () => ({ startDragTracking: 1, tag: 'popover-trigger-element', asChild: 1 }),
+      JC: () => ({ scrollContainerClassName: 1, arrowNavigable: 1, matchTriggerWidth: 1 }),
+      KC: () => ({ asChild: 1, isMobile: 1, setIsOpen: 1 }),
+      GC: () => ({ tooltipPlace: 1, secondaryAction: 1, tag: 'main-row-trigger' }),
+      Uy: () => ({ paddingClassName: 1, computedAriaLabel: 1, asChild: 1 }),
+      XP: () => ({ onCheckedChange: 1, desc: 'aria-describedby', role:"switch" }),
+      TP: () => 'agy-card bg-transparent rounded-xl border border-border overflow-hidden divide-y divide-border',
+      VP: () => ({ headerRight: 1, defaultCollapsed: 1, forceExpanded: 1 }),
+      dq: ({name: a}) => ({ cls: 'google-symbols', kind: 'Icon', a }),
+      k0: ({trigger: a}) => ({ triggerVisible: a, onCollapseComplete: 1, defaultExpanded: 1 }),
+      Sy,
+      kT: () => ({ ownsHighlight: 1, onHighlightExit: 1, onSearchQueryChange: 1 }),
+      lT: () => ({ asChild: 1, openOnHover: 1, closeDelay: 1, attr: "data-no-drag" }),
+      mT: () => ({ collisionBoundary: 1, pad: 1, alignOffset: 1, keepMounted: 1 }),
+      nT: () => ({ highlighted: 1, selected: 1, action: 1, description: 1, managedHighlight: 1 }),
+      HU: s => s.sourceTrajectoryStepInfo?.stepIndex,
+      Kc: x => x,
+      segmentFn: () => ({ getStepRendererConfig: 1, hasBeenCollapsed: 1, leadingSteps: 1 }),
+      menuFn: function m(a,{onRenameClick:b}) { return { b, onRestoreClick: 1, onCreateGroup: 1 }; },
+      Proto: { CascadeConfigSchema: {} },
+      Wb: x => { const o = Object.create(null); o.$typeName=x.members+'oneof'; return o; },
+      IJ: s => { const x = {}; x._dirtyElements=1; x._dirtyLeaves=1; x._parsed=!0; return JSON.parse(s); },
+      LN: s => JSON.stringify({ version:1, singleParagraph: s, type:"root" }),
+      ...extraGlobals
+    });
+    vm.runInContext(`resolveFn = function(checkpointConfig=void 0){ const x=Kc(Proto.CascadeConfigSchema, checkpointConfig); return { lookupCustomModelInfo: x, customModelInfoOverride: 1 }; };`, ctx);
+    vm.runInContext(bindingsSource, ctx);
+    return ctx.__agyResolveNativeBindings([]);
+  };
+
+  const xW = ({label:a,description:b,leftElement:c,rightElement:d,extraContent:f,badge:g,badgeTestId:h="settings-row-badge",alignItems:k="center",unpadded:l=!1,labelId:m,descriptionId:n,disabled:p=!1}) => [a,b,c,d,f,g,h,k,l,m,n,p];
+  const QJc = ({label:a,description:b,placeholder:c,type:d="string",value:f,onChange:g,disabled:h,multiline:u,rows:v=4,footer:x}) => xW({label:a,description:b,rightElement:{c,d,f,g,h,u,v},extraContent:x,descriptionId:'d'});
+  const resolved = buildCtx({ xW, QJc });
+  assert.equal(resolved.names.UP, 'xW');
+  assert.equal(resolved.bindings.UP, xW);
+
+  // Genuine ambiguity between two top-level rightElement rows still triggers compatibility guard
+  const dupUp = ({label:a,rightElement:b,extraContent:c,descriptionId:d}) => [a,b,c,d];
+  assert.throws(() => buildCtx({ xW, dupUp }), /Antigravity compatibility: UP \(/);
+});
+
 test('overview mounts both progress and overviewQuota in stable order without insertBefore ping-pong', async () => {
   const p = page(true);
   p.context.location.pathname = '/c/conv-ov';
@@ -2501,6 +2550,95 @@ test('response toolbar Copy button overrides clipboard with only the final respo
 
   ctx.__agyPowertools.dispose();
   assert.equal(Object.prototype.hasOwnProperty.call(clipboard, 'writeText'), false);
+});
+
+test('Antigravity 2.42+/2.43.0 official i18n: sidebar contextmenu uses conversation-kebab and toolbar Copy intercepts localized buttons', async () => {
+  const source = readFileSync(new URL('../lib/native-ui.js', import.meta.url), 'utf8');
+  const listeners = new Map();
+  const copiedValues = [];
+  const clipboard = {
+    writeText: async text => { copiedValues.push(text); }
+  };
+  const doc = {
+    readyState: 'complete',
+    head: { append() {}, appendChild() {} },
+    body: { append() {}, appendChild() {}, firstElementChild: null },
+    documentElement: { toggleAttribute() {}, removeAttribute() {}, setAttribute() {}, style: { setProperty() {}, removeProperty() {} } },
+    createElement: () => ({ dataset: {}, style: {}, setAttribute() {}, remove() {} }),
+    querySelector: () => null,
+    querySelectorAll: () => [],
+    addEventListener: (type, fn) => {
+      if (!listeners.has(type)) listeners.set(type, []);
+      listeners.get(type).push(fn);
+    },
+    removeEventListener() {}
+  };
+  const ctx = vm.createContext({
+    document: doc,
+    window: { addEventListener() {}, removeEventListener() {} },
+    navigator: { clipboard },
+    chrome: { i18n: { getMessage: id => (id === '3588112138426458264' ? 'コピー' : '') } },
+    location: { pathname: '/c/conv-copy-i18n' },
+    AbortController,
+    React: { createElement: () => null },
+    ReactDOM: { createRoot: () => ({ render() {}, unmount() {} }) },
+    HC: () => null,
+    __agyNativeAdapter: {
+      wrap: el => el,
+      finalResponseText: () => ({ finalText: 'Localized clean answer.', hasIntermediate: true }),
+      executionState: () => null,
+      capabilities: () => ({}),
+      setEnabled() {}, setStageUpdates() {}, setEfficientIO() {}, setContextLimit() {}, setSidebarProjectLimit() {},
+      dispose() {}
+    },
+    __agyInitialSettings: { enabled: true, stageUpdates: true },
+    MutationObserver: class { observe() {} disconnect() {} },
+    setInterval: () => 1, clearInterval() {}, setTimeout: () => 1, clearTimeout() {}
+  });
+  vm.runInContext(source, ctx);
+
+  // 1. Right-click on localized sidebar row triggers [data-testid="conversation-kebab"] even when aria-label is "更多选项"
+  let kebabClicks = 0;
+  let prevented = false;
+  const kebabBtn = {
+    getAttribute: attr => (attr === 'aria-label' ? '更多选项' : attr === 'aria-expanded' ? 'false' : null),
+    click: () => { kebabClicks++; }
+  };
+  const sidebarRow = {
+    querySelector: sel => {
+      if (sel.includes('a[href^="/c/"]')) return { getAttribute: () => '/c/conv-copy-i18n' };
+      if (sel.includes('conversation-kebab')) return kebabBtn;
+      return null;
+    }
+  };
+  const rowTarget = { closest: sel => (sel.includes('.agy-sidebar-row') ? sidebarRow : null) };
+  for (const fn of listeners.get('contextmenu') || []) {
+    fn({ target: rowTarget, preventDefault() { prevented = true; }, stopPropagation() {} });
+  }
+  assert.equal(kebabClicks, 1);
+  assert.equal(prevented, true);
+
+  // 2. Clicking localized Japanese toolbar Copy button (aria-label="コピー") still intercepts final answer
+  const jaCopyBtn = {
+    textContent: '',
+    getAttribute: attr => (attr === 'aria-label' ? 'コピー' : null),
+    closest: sel => (sel === '[data-testid="cascade-system-message-toolbar"] button' ? jaCopyBtn : null)
+  };
+  for (const fn of listeners.get('click') || []) fn({ target: jaCopyBtn });
+  await clipboard.writeText('Intermediate...\nLocalized clean answer.');
+  assert.deepEqual(copiedValues, ['Localized clean answer.']);
+
+  // 3. Clicking toolbar Copy button with content_copy icon text also intercepts in any locale without chrome.i18n
+  const iconCopyBtn = {
+    textContent: 'content_copy',
+    getAttribute: attr => (attr === 'aria-label' ? 'Sao chép' : null),
+    closest: sel => (sel === '[data-testid="cascade-system-message-toolbar"] button' ? iconCopyBtn : null)
+  };
+  for (const fn of listeners.get('click') || []) fn({ target: iconCopyBtn });
+  await clipboard.writeText('Intermediate...\nLocalized clean answer.');
+  assert.deepEqual(copiedValues, ['Localized clean answer.', 'Localized clean answer.']);
+
+  ctx.__agyPowertools.dispose();
 });
 
 
@@ -8125,13 +8263,15 @@ test('Settings Advanced 6th category tab renders inline Beta tags, dropdowns, cu
   opts = { ...opts, language: 'zh-CN' };
   tree = renderTree(React.createElement(panels.Settings));
 
-  // 3. Turn ON betaThinkingTranslate -> sub-drawer uses uniform Select dropdowns
+  // 3. Shared top-level translation engine & target language (Issue #807); sub-drawers carry feature-specific options only
+  assert.ok(findById(tree, 'agy-setting-row-betaThinkingEngine'));
+  assert.ok(findById(tree, 'agy-setting-row-betaTranslateTargetLang'));
+  assert.ok(findById(tree, 'agy-beta-engine-select'));
+  assert.ok(findById(tree, 'agy-beta-target-lang-select'));
   findById(tree, 'agy-setting-betaThinkingTranslate').props.onCheckedChange(true);
   await new Promise(r => setImmediate(r));
   tree = renderTree(React.createElement(panels.Settings));
   assert.ok(findById(tree, 'agy-setting-row-betaThinkingOptions'));
-  assert.ok(findById(tree, 'agy-beta-engine-select'));
-  assert.ok(findById(tree, 'agy-beta-target-lang-select'));
   assert.ok(findById(tree, 'agy-beta-display-select'));
   assert.ok(findById(tree, 'agy-beta-trigger-select'));
   assert.match(collectText(findById(tree, 'agy-beta-target-lang-select')), /跟随界面语言/);
@@ -8141,14 +8281,17 @@ test('Settings Advanced 6th category tab renders inline Beta tags, dropdowns, cu
   assert.equal(opts.betaTranslateTargetLang, 'en');
   assert.match(collectText(findById(tree, 'agy-beta-target-lang-select')), /English/);
 
-  // Turn ON betaSidebarTitleTranslate -> shares the same target language selector and syncs updates
+  // Turn ON betaSidebarTitleTranslate -> no duplicate engine/target-lang dropdowns or empty bubble panel under non-AI engine
   findById(tree, 'agy-setting-betaSidebarTitleTranslate').props.onCheckedChange(true);
   await new Promise(r => setImmediate(r));
   tree = renderTree(React.createElement(panels.Settings));
-  assert.ok(findById(tree, 'agy-beta-title-engine-select'));
-  assert.ok(findById(tree, 'agy-beta-title-target-lang-select'));
-  assert.match(collectText(findById(tree, 'agy-beta-title-target-lang-select')), /English/);
-  findById(tree, 'agy-beta-title-target-lang-select-').props.onClick();
+  assert.ok(findById(tree, 'agy-beta-engine-select'));
+  assert.equal(findById(tree, 'agy-beta-title-engine-select'), null);
+  assert.equal(findById(tree, 'agy-beta-title-target-lang-select'), null);
+  assert.equal(findById(tree, 'agy-beta-activity-engine-select'), null);
+  assert.equal(findById(tree, 'agy-beta-activity-target-lang-select'), null);
+  assert.equal(findById(tree, 'agy-setting-row-betaSidebarTitleOptions'), null);
+  findById(tree, 'agy-beta-target-lang-select-').props.onClick();
   await new Promise(r => setImmediate(r));
   tree = renderTree(React.createElement(panels.Settings));
   assert.equal(opts.betaTranslateTargetLang, '');
@@ -8157,6 +8300,7 @@ test('Settings Advanced 6th category tab renders inline Beta tags, dropdowns, cu
   const beforePromptEditor = opts;
   opts = { ...opts, betaThinkingEngine: 'ai', betaAiModel: 'provider::gpt-5-mini' };
   tree = renderTree(React.createElement(panels.Settings));
+  assert.ok(findById(tree, 'agy-setting-row-betaSidebarTitleOptions'));
   assert.equal(findById(tree, 'agy-beta-title-retitle-now').props.disabled, true);
   activeTitleConversation = 'active-title-id';
   findById(tree, 'agy-beta-title-prompt-input').props.onChange({ target: { value: 'Use an action verb' } });
@@ -8195,6 +8339,7 @@ test('Settings Advanced 6th category tab renders inline Beta tags, dropdowns, cu
   assert.ok(findById(tree, 'agy-provider-proto-gemini'));
   assert.equal(findById(tree, 'agy-provider-proto-ollama'), null);
   assert.equal(findById(tree, 'agy-provider-api-key').props.type, 'password');
+  assert.equal(findById(tree, 'agy-provider-api-key').props.maxLength, 8192);
   findById(tree, 'agy-provider-key-toggle').props.onClick();
   tree = renderTree(React.createElement(panels.Settings));
   assert.equal(findById(tree, 'agy-provider-api-key').props.type, 'text');
@@ -18062,6 +18207,74 @@ test('PR #300: live quota stays scoped to window identity across pending RPCs, r
   assert.equal(count('accounts.autoSwitchCandidate'), candidates);
 });
 
+test('refreshing live quota carries matching estimates while quota.observe is in flight and clears them on cycle rollover', async t => {
+  const p = page(true);
+  const options = { enabled: true, multiAccount: false };
+  const resetA = 1_800_000_000_000;
+  const resetB = resetA + 7 * 86_400_000;
+  let currentReset = resetA;
+  let env, pendingObserve;
+  const settle = () => new Promise(resolve => setImmediate(resolve));
+  p.context.__agyInitialSettings = options;
+  p.context.__agyPanels = value => { env = value; return { dispose() {} }; };
+  p.context.__agyNativeAdapter.capabilities = () => ({ email: 'u@example.com' });
+  p.context.__agyNativeAdapter.installPage = () => true;
+  p.context.__agyNativeAdapter.service = () => ({
+    retrieveUserQuotaSummary: async () => ({
+      response: {
+        groups: [{
+          displayName: 'Gemini',
+          buckets: [{ bucketId: 'gemini-weekly', window: 'weekly', remainingFraction: 0.55, resetTime: { seconds: Math.floor(currentReset / 1000), nanos: 0 } }]
+        }]
+      }
+    })
+  });
+  p.context.__agyPowertoolsHost = raw => {
+    const req = JSON.parse(raw);
+    const reply = data => p.context.__agyPowertoolsReceive(req.id, data);
+    if (req.method === 'quota.observe') {
+      pendingObserve = reply;
+      return;
+    }
+    queueMicrotask(() => reply(req.method.startsWith('settings.') ? options : {}));
+  };
+  vm.runInContext(source, p.context);
+  t.after(() => p.context.__agyPowertools.dispose());
+  await settle();
+
+  const firstRefresh = env.loadDashboard(true);
+  await settle();
+  assert.ok(pendingObserve);
+  const estA = [{ bucketId: 'gemini-weekly', resetTimeMs: resetA, cycleStartMs: resetA - 5 * 86_400_000, estimateUsd: 100 }];
+  pendingObserve({ estimates: estA });
+  pendingObserve = null;
+  await firstRefresh;
+  await settle();
+  assert.deepEqual(env.estimates(), estA);
+
+  const secondRefresh = env.loadDashboard(true);
+  await settle();
+  assert.ok(pendingObserve);
+  assert.deepEqual(env.estimates(), estA, 'matching estimates must survive while quota.observe is in flight');
+  pendingObserve({ estimates: [], skipped: true });
+  pendingObserve = null;
+  await secondRefresh;
+  await settle();
+  assert.deepEqual(env.estimates(), estA);
+
+  currentReset = resetB;
+  const rolloverRefresh = env.loadDashboard(true);
+  await settle();
+  assert.ok(pendingObserve);
+  assert.deepEqual(env.estimates(), [], 'stale estimates from prior resetTimeMs must not carry over');
+  const estB = [{ bucketId: 'gemini-weekly', resetTimeMs: resetB, cycleStartMs: resetB - 7 * 86_400_000, estimateUsd: 120 }];
+  pendingObserve({ estimates: estB });
+  pendingObserve = null;
+  await rolloverRefresh;
+  await settle();
+  assert.deepEqual(env.estimates(), estB);
+});
+
 test('Overview renders the Codex row only with both options and keeps the collapsed Google badge independent', () => {
   let options = { language: 'en', overviewQuota: true, overviewCodexQuota: false };
   let expanded = true;
@@ -20816,4 +21029,368 @@ test('native-host includes convActions in installScopeHooks hookVars and native-
   const bindingsSrc = readFileSync('lib/native-bindings.js', 'utf8');
   assert.match(hostSrc, /names\.convActions/);
   assert.match(bindingsSrc, /convActions:names\.convActions/);
+});
+
+test('Issue #772/#778: ComposerExternalWorkersPill and ComposerWorkingBeam surface active/waiting external subagents cleanly above the composer without DOM thrash', async () => {
+  const p = page(true);
+  p.context.location.pathname = '/c/conv-772';
+  const renderedByKind = new Map();
+  let insertCount = 0;
+
+  const makeEl = (tag = 'div') => {
+    const el = {
+      tagName: tag.toUpperCase(),
+      dataset: {},
+      style: {},
+      children: [],
+      childNodes: [],
+      parentElement: null,
+      nextSibling: null,
+      isConnected: true,
+      className: '',
+      setAttribute() {},
+      removeAttribute() {},
+      addEventListener() {},
+      removeEventListener() {},
+      closest: () => null,
+      querySelector: () => null,
+      querySelectorAll: () => [],
+      getBoundingClientRect: () => ({ width: 640, height: 108 }),
+      insertBefore(child, ref) {
+        insertCount++;
+        if (child.parentElement && child.parentElement !== el) {
+          const prevIdx = child.parentElement.children.indexOf(child);
+          if (prevIdx >= 0) child.parentElement.children.splice(prevIdx, 1);
+        }
+        const existing = el.children.indexOf(child);
+        if (existing >= 0) el.children.splice(existing, 1);
+        const idx = ref ? el.children.indexOf(ref) : -1;
+        if (idx >= 0) el.children.splice(idx, 0, child);
+        else el.children.push(child);
+        child.parentElement = el;
+        child.isConnected = el.isConnected;
+        el.childNodes = el.children;
+        for (let i = 0; i < el.children.length; i++) {
+          el.children[i].nextSibling = el.children[i + 1] || null;
+        }
+        return child;
+      },
+      append(child) { return el.insertBefore(child, null); },
+      remove() {
+        if (!el.parentElement) return;
+        const parent = el.parentElement;
+        const idx = parent.children.indexOf(el);
+        if (idx >= 0) parent.children.splice(idx, 1);
+        el.parentElement = null;
+        el.isConnected = false;
+        parent.childNodes = parent.children;
+        for (let i = 0; i < parent.children.length; i++) {
+          parent.children[i].nextSibling = parent.children[i + 1] || null;
+        }
+      }
+    };
+    return el;
+  };
+
+  const composerColumn = makeEl('div');
+  const card = makeEl('div');
+  composerColumn.append(card);
+  const btwColumn = makeEl('div');
+  const btwCard = makeEl('div');
+  btwCard.closest = sel => (sel.includes('side-question-tab-conversation') ? btwCard : null);
+  btwColumn.append(btwCard);
+
+  const model = {
+    isConnected: true,
+    textContent: 'Gemini 4 Neon',
+    parentElement: makeEl('div'),
+    nextSibling: null,
+    closest: sel => (sel === '.surface-composer-card' ? card : null)
+  };
+  const btwModel = {
+    isConnected: true,
+    textContent: 'Gemini 4 Neon',
+    parentElement: makeEl('div'),
+    nextSibling: null,
+    closest: sel => (sel === '.surface-composer-card' ? btwCard : null)
+  };
+  p.document.body = makeEl('body');
+  p.document.createElement = tag => makeEl(tag);
+  p.document.querySelectorAll = sel => {
+    if (sel === '[data-testid="model-selector-trigger"]') return [model, btwModel];
+    return [];
+  };
+  p.context.getComputedStyle = el => (el === composerColumn || el === btwColumn
+    ? { display: 'flex', flexDirection: 'column' }
+    : { borderRadius: '20px', display: 'flex' });
+
+  let idSeq = 0;
+  p.context.React = {
+    createElement: (type, props, ...children) => ({ type, props: props || {}, children: children.flat() }),
+    Fragment: 'fragment',
+    useEffect(fn) { try { fn(); } catch {} },
+    useId: () => `:e${++idSeq}:`,
+    useRef: init => ({ current: init }),
+    useState: init => [typeof init === 'function' ? init() : init, () => {}],
+    useSyncExternalStore: (_, getSnap) => getSnap()
+  };
+  p.context.HC = props => ({ type: 'HC', props, children: props.children || [] });
+  p.context.IC = props => ({ type: 'IC', props, children: props.children || [] });
+  p.context.JC = props => ({ type: 'JC', props, children: props.children || [] });
+  p.context.dq = props => ({ type: 'dq', props, children: [] });
+  p.context.ReactDOM = {
+    createRoot(mount) {
+      return {
+        render(tree) {
+          const key = `${mount.dataset?.agyPowertoolsRoot || 'other'}:${mount.parentElement === btwColumn || mount.parentElement === btwCard ? 'btw' : 'main'}`;
+          renderedByKind.set(key, { mount, tree });
+        },
+        unmount() {
+          for (const [k, v] of renderedByKind) {
+            if (v.mount === mount) renderedByKind.delete(k);
+          }
+        }
+      };
+    }
+  };
+
+  let execStatus = 0;
+  p.context.__agyNativeAdapter.wrap = el => el;
+  p.context.__agyNativeAdapter.installPage = () => true;
+  p.context.__agyNativeAdapter.composerCascadeId = c => (c === btwCard ? 'conv-772' : 'conv-772');
+  p.context.__agyNativeAdapter.executionState = cid => (cid === 'conv-772'
+    ? { conversationId: 'conv-772', status: execStatus, notFullyIdle: false }
+    : null);
+  p.context.__agyNativeAdapter.router = () => ({ navigate() {}, subscribe: () => () => {} });
+
+  let currentSettings = {
+    enabled: true,
+    language: 'zh-CN',
+    externalSubagents: true,
+    composerWorkingBeam: true,
+    composerWorkingBeamPalette: 'gemini',
+    composerGitBar: true,
+    contextRing: false,
+    speedStats: false
+  };
+  let workerStatusPayload = {
+    ok: true,
+    updatedAt: 1000,
+    active: [
+      {
+        sessionId: 'ext-codex-1',
+        parentConversationId: 'conv-772',
+        backend: 'codex',
+        model: 'gpt-5.4',
+        role: 'Code Reviewer',
+        status: 'running'
+      },
+      {
+        sessionId: 'ext-other-conv',
+        parentConversationId: 'conv-other',
+        backend: 'claude',
+        role: 'Other Chat Worker',
+        status: 'running'
+      }
+    ],
+    recent: []
+  };
+  let openSettingsEnv = null;
+  p.context.__agyPanels = env => {
+    openSettingsEnv = env;
+    return {
+      ManagementPage: () => null,
+      OverviewExternalWorkers: () => null,
+      SubagentWorkspaceView: () => null,
+      SubagentAuxTab: () => null,
+      dispose() {}
+    };
+  };
+
+  p.context.__agyPowertoolsHost = raw => {
+    const req = JSON.parse(raw);
+    queueMicrotask(() => {
+      if (req.method === 'settings.get') {
+        p.context.__agyPowertoolsReceive(req.id, currentSettings);
+      } else if (req.method === 'settings.set') {
+        currentSettings = { ...currentSettings, ...(req.patch || {}) };
+        p.context.__agyPowertoolsReceive(req.id, currentSettings);
+      } else if (req.method === 'external.workers.status') {
+        p.context.__agyPowertoolsReceive(req.id, workerStatusPayload);
+      } else if (req.method === 'git.context') {
+        const git = { repoName: 'agy-powertools', folderName: 'agy-powertools', branch: 'beta', path: '/repo' };
+        p.context.__agyPowertoolsReceive(req.id, {
+          ok: true,
+          git,
+          workspace: {
+            git,
+            folders: [{ name: 'agy-powertools', path: '/repo', git }]
+          }
+        });
+      } else if (req.method === 'state') {
+        p.context.__agyPowertoolsReceive(req.id, { conversationId: req.conversationId, turns: [], stateRev: 1 });
+      } else {
+        p.context.__agyPowertoolsReceive(req.id, { ok: true });
+      }
+    });
+  };
+
+  const renderTree = node => {
+    if (!node || typeof node !== 'object') return node;
+    if (Array.isArray(node)) return node.map(renderTree);
+    if (typeof node.type === 'function') {
+      const states = [];
+      let idx = 0;
+      const prevState = p.context.React.useState;
+      const prevEffect = p.context.React.useEffect;
+      p.context.React.useState = init => {
+        const i = idx++;
+        if (!(i in states)) states[i] = typeof init === 'function' ? init() : init;
+        return [states[i], v => { states[i] = typeof v === 'function' ? v(states[i]) : v; }];
+      };
+      p.context.React.useEffect = fn => { try { fn(); } catch {} };
+      try {
+        node.type({ ...(node.props || {}), children: node.children });
+        idx = 0;
+        p.context.React.useEffect = () => {};
+        return renderTree(node.type({ ...(node.props || {}), children: node.children }));
+      } finally {
+        p.context.React.useState = prevState;
+        p.context.React.useEffect = prevEffect;
+      }
+    }
+    return { ...node, children: (Array.isArray(node.children) ? node.children : [node.children]).map(renderTree) };
+  };
+  const findNodes = (node, pred, out = []) => {
+    if (!node || typeof node !== 'object') return out;
+    if (Array.isArray(node)) { node.forEach(n => findNodes(n, pred, out)); return out; }
+    if (pred(node)) out.push(node);
+    findNodes(node.children, pred, out);
+    return out;
+  };
+  const collectText = node => {
+    if (typeof node === 'string' || typeof node === 'number') return String(node);
+    if (!node || typeof node !== 'object') return '';
+    if (Array.isArray(node)) return node.map(collectText).join(' ');
+    return collectText(node.children);
+  };
+
+  vm.runInContext(source, p.context);
+  await new Promise(r => setTimeout(r, 40));
+
+  // 1. Coexistence with ComposerGitPill: SINGLE unified row inside composer-git (no stacked second bar), zero DOM ping-pong, never /btw
+  assert.ok(renderedByKind.has('composer-git:main'), 'main composer should mount unified composer-git row');
+  assert.equal(renderedByKind.has('composer-ext-workers:main'), false, 'must NOT stack a second composer-ext-workers row when composer-git is visible');
+  assert.equal(renderedByKind.has('composer-ext-workers:btw'), false, '/btw composer must not mount external workers bar');
+  assert.deepEqual(
+    composerColumn.children.map(c => c === card ? 'card' : c.dataset?.agyPowertoolsRoot),
+    ['composer-git', 'card']
+  );
+  const pillTree1 = renderTree(renderedByKind.get('composer-git:main').tree);
+  const pillBtn1 = findNodes(pillTree1, n => n.props?.['data-testid'] === 'agy-composer-ext-workers-pill')[0];
+  assert.ok(pillBtn1, 'external subagent trigger must render inline inside composer-git bar');
+  assert.equal(pillBtn1.props['data-tone'], 'running');
+  assert.equal(pillBtn1.props['data-count'], '1');
+  const pillText1 = collectText(pillBtn1);
+  assert.match(pillText1, /Codex 子智能体运行中/);
+  assert.match(pillText1, /Code Reviewer/);
+  assert.equal(/[\u00b7\u2022\u2027\u30fb]/.test(pillText1), false);
+
+  const insertsBeforeRemount = insertCount;
+  p.context.__agyPowertools.syncSettings(currentSettings);
+  await new Promise(r => setTimeout(r, 20));
+  assert.equal(insertCount, insertsBeforeRemount, 'repeated mount ticks must not cause DOM churn');
+
+  // Beam stays active on main composer when main agent is idle, never activates on /btw
+  const haloMain1 = renderTree(renderedByKind.get('quota-halo:main').tree);
+  const beamMain1 = findNodes(haloMain1, n => n.props?.['data-testid'] === 'agy-composer-working-beam')[0];
+  assert.equal(beamMain1.props['data-active'], 'true');
+  assert.equal(beamMain1.props['data-palette'], 'gemini');
+  const haloBtw1 = renderTree(renderedByKind.get('quota-halo:btw').tree);
+  const beamBtw1 = findNodes(haloBtw1, n => n.props?.['data-testid'] === 'agy-composer-working-beam')[0];
+  assert.equal(beamBtw1.props['data-active'], 'false');
+
+  // Clicking single-worker trigger opens that worker in the aux pane
+  pillBtn1.props.onClick();
+  assert.equal(openSettingsEnv?.activeAuxSubagent?.(), 'ext-codex-1');
+
+  // 2. When composerGitBar is off, standalone borderless composer-ext-workers bar mounts in the same single-row slot
+  currentSettings = { ...currentSettings, composerGitBar: false };
+  p.context.__agyPowertools.syncSettings(currentSettings);
+  await new Promise(r => setTimeout(r, 20));
+  assert.equal(renderedByKind.has('composer-git:main'), false);
+  assert.ok(renderedByKind.has('composer-ext-workers:main'), 'standalone composer-ext-workers bar mounts when git bar is off');
+  assert.deepEqual(
+    composerColumn.children.map(c => c === card ? 'card' : c.dataset?.agyPowertoolsRoot),
+    ['composer-ext-workers', 'card']
+  );
+
+  // 3. Multiple workers with one waiting: waiting tone, waiting beam when main idle, popover lists waiting first
+  workerStatusPayload = {
+    ok: true,
+    updatedAt: 2000,
+    active: [
+      {
+        sessionId: 'ext-codex-1',
+        parentConversationId: 'conv-772',
+        backend: 'codex',
+        model: 'gpt-5.4',
+        role: 'Code Reviewer',
+        status: 'running'
+      },
+      {
+        sessionId: 'ext-claude-2',
+        parentConversationId: 'conv-772',
+        backend: 'claude',
+        model: 'claude-sonnet-4-6',
+        role: 'API Designer',
+        status: 'running',
+        pendingQuestion: { id: 'q1', prompt: 'Pick auth mode' }
+      }
+    ],
+    recent: []
+  };
+  await openSettingsEnv.getExternalWorkerStatus({ conversationId: 'conv-772' });
+  await new Promise(r => setTimeout(r, 20));
+
+  const pillTree2 = renderTree(renderedByKind.get('composer-ext-workers:main').tree);
+  const pillBtn2 = findNodes(pillTree2, n => n.props?.['data-testid'] === 'agy-composer-ext-workers-pill')[0];
+  assert.equal(pillBtn2.props['data-tone'], 'waiting');
+  assert.equal(pillBtn2.props['data-count'], '2');
+  const pillText2 = collectText(pillBtn2);
+  assert.match(pillText2, /外部子智能体等待回复/);
+  assert.match(pillText2, /共 2 个/);
+  const rows2 = findNodes(pillTree2, n => String(n.props?.['data-testid'] || '').startsWith('agy-composer-ext-row-'));
+  assert.deepEqual(rows2.map(r => r.props['data-testid']), ['agy-composer-ext-row-ext-claude-2', 'agy-composer-ext-row-ext-codex-1']);
+  rows2[0].props.onClick();
+  assert.equal(openSettingsEnv?.activeAuxSubagent?.(), 'ext-claude-2');
+
+  const haloMain2 = renderTree(renderedByKind.get('quota-halo:main').tree);
+  const beamMain2 = findNodes(haloMain2, n => n.props?.['data-testid'] === 'agy-composer-working-beam')[0];
+  assert.equal(beamMain2.props['data-active'], 'true');
+  assert.equal(beamMain2.props['data-palette'], 'waiting', 'idle main agent with waiting external worker uses amber waiting beam');
+
+  // Main agent running keeps user's chosen palette
+  execStatus = 2;
+  p.context.__agyPowertools.syncSettings(currentSettings);
+  const haloMainRunning = renderTree(renderedByKind.get('quota-halo:main').tree);
+  const beamMainRunning = findNodes(haloMainRunning, n => n.props?.['data-testid'] === 'agy-composer-working-beam')[0];
+  assert.equal(beamMainRunning.props['data-palette'], 'gemini');
+  execStatus = 0;
+
+  // 4. Completing workers via newer global heartbeat supersedes stale per-conv cache, unmounts bar, and turns off beam
+  workerStatusPayload = {
+    ok: true,
+    updatedAt: 3000,
+    active: [],
+    recent: [{ sessionId: 'ext-codex-1', parentConversationId: 'conv-772', status: 'completed' }]
+  };
+  await openSettingsEnv.getExternalWorkerStatus({});
+  await new Promise(r => setTimeout(r, 20));
+  assert.equal(renderedByKind.has('composer-ext-workers:main'), false, 'completed workers must unmount the composer bar');
+  const haloMainDone = renderTree(renderedByKind.get('quota-halo:main').tree);
+  const beamMainDone = findNodes(haloMainDone, n => n.props?.['data-testid'] === 'agy-composer-working-beam')[0];
+  assert.equal(beamMainDone.props['data-active'], 'false');
+
+  p.context.__agyPowertools.dispose();
 });
