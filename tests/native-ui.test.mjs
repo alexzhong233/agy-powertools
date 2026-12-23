@@ -1243,6 +1243,55 @@ test('native-bindings resolves 2.41.0 localized sidebarItems via type:"show-more
   assert.equal(resolvedNone.bindings.sidebarItems, undefined);
 });
 
+test('native-bindings resolves 2.43.0 UP SettingRow uniquely when text-input wrapper row also exists', () => {
+  const bindingsSource = readFileSync(new URL('../lib/native-bindings.js', import.meta.url), 'utf8');
+  const buildCtx = extraGlobals => {
+    const Sy = () => null; Sy.displayName = 'CompactTooltipBaseUi';
+    const ctx = vm.createContext({
+      React: {},
+      createFileRoute: () => opts => opts,
+      HC: () => ({ defaultOpen: 1, matchTriggerWidth: 1, disableMobileSheet: 1 }),
+      IC: () => ({ startDragTracking: 1, tag: 'popover-trigger-element', asChild: 1 }),
+      JC: () => ({ scrollContainerClassName: 1, arrowNavigable: 1, matchTriggerWidth: 1 }),
+      KC: () => ({ asChild: 1, isMobile: 1, setIsOpen: 1 }),
+      GC: () => ({ tooltipPlace: 1, secondaryAction: 1, tag: 'main-row-trigger' }),
+      Uy: () => ({ paddingClassName: 1, computedAriaLabel: 1, asChild: 1 }),
+      XP: () => ({ onCheckedChange: 1, desc: 'aria-describedby', role:"switch" }),
+      TP: () => 'agy-card bg-transparent rounded-xl border border-border overflow-hidden divide-y divide-border',
+      VP: () => ({ headerRight: 1, defaultCollapsed: 1, forceExpanded: 1 }),
+      dq: ({name: a}) => ({ cls: 'google-symbols', kind: 'Icon', a }),
+      k0: ({trigger: a}) => ({ triggerVisible: a, onCollapseComplete: 1, defaultExpanded: 1 }),
+      Sy,
+      kT: () => ({ ownsHighlight: 1, onHighlightExit: 1, onSearchQueryChange: 1 }),
+      lT: () => ({ asChild: 1, openOnHover: 1, closeDelay: 1, attr: "data-no-drag" }),
+      mT: () => ({ collisionBoundary: 1, pad: 1, alignOffset: 1, keepMounted: 1 }),
+      nT: () => ({ highlighted: 1, selected: 1, action: 1, description: 1, managedHighlight: 1 }),
+      HU: s => s.sourceTrajectoryStepInfo?.stepIndex,
+      Kc: x => x,
+      segmentFn: () => ({ getStepRendererConfig: 1, hasBeenCollapsed: 1, leadingSteps: 1 }),
+      menuFn: function m(a,{onRenameClick:b}) { return { b, onRestoreClick: 1, onCreateGroup: 1 }; },
+      Proto: { CascadeConfigSchema: {} },
+      Wb: x => { const o = Object.create(null); o.$typeName=x.members+'oneof'; return o; },
+      IJ: s => { const x = {}; x._dirtyElements=1; x._dirtyLeaves=1; x._parsed=!0; return JSON.parse(s); },
+      LN: s => JSON.stringify({ version:1, singleParagraph: s, type:"root" }),
+      ...extraGlobals
+    });
+    vm.runInContext(`resolveFn = function(checkpointConfig=void 0){ const x=Kc(Proto.CascadeConfigSchema, checkpointConfig); return { lookupCustomModelInfo: x, customModelInfoOverride: 1 }; };`, ctx);
+    vm.runInContext(bindingsSource, ctx);
+    return ctx.__agyResolveNativeBindings([]);
+  };
+
+  const xW = ({label:a,description:b,leftElement:c,rightElement:d,extraContent:f,badge:g,badgeTestId:h="settings-row-badge",alignItems:k="center",unpadded:l=!1,labelId:m,descriptionId:n,disabled:p=!1}) => [a,b,c,d,f,g,h,k,l,m,n,p];
+  const QJc = ({label:a,description:b,placeholder:c,type:d="string",value:f,onChange:g,disabled:h,multiline:u,rows:v=4,footer:x}) => xW({label:a,description:b,rightElement:{c,d,f,g,h,u,v},extraContent:x,descriptionId:'d'});
+  const resolved = buildCtx({ xW, QJc });
+  assert.equal(resolved.names.UP, 'xW');
+  assert.equal(resolved.bindings.UP, xW);
+
+  // Genuine ambiguity between two top-level rightElement rows still triggers compatibility guard
+  const dupUp = ({label:a,rightElement:b,extraContent:c,descriptionId:d}) => [a,b,c,d];
+  assert.throws(() => buildCtx({ xW, dupUp }), /Antigravity compatibility: UP \(/);
+});
+
 test('overview mounts both progress and overviewQuota in stable order without insertBefore ping-pong', async () => {
   const p = page(true);
   p.context.location.pathname = '/c/conv-ov';
@@ -2947,6 +2996,95 @@ test('response toolbar Copy button overrides clipboard with only the final respo
 
   ctx.__agyPowertools.dispose();
   assert.equal(Object.prototype.hasOwnProperty.call(clipboard, 'writeText'), false);
+});
+
+test('Antigravity 2.42+/2.43.0 official i18n: sidebar contextmenu uses conversation-kebab and toolbar Copy intercepts localized buttons', async () => {
+  const source = readFileSync(new URL('../lib/native-ui.js', import.meta.url), 'utf8');
+  const listeners = new Map();
+  const copiedValues = [];
+  const clipboard = {
+    writeText: async text => { copiedValues.push(text); }
+  };
+  const doc = {
+    readyState: 'complete',
+    head: { append() {}, appendChild() {} },
+    body: { append() {}, appendChild() {}, firstElementChild: null },
+    documentElement: { toggleAttribute() {}, removeAttribute() {}, setAttribute() {}, style: { setProperty() {}, removeProperty() {} } },
+    createElement: () => ({ dataset: {}, style: {}, setAttribute() {}, remove() {} }),
+    querySelector: () => null,
+    querySelectorAll: () => [],
+    addEventListener: (type, fn) => {
+      if (!listeners.has(type)) listeners.set(type, []);
+      listeners.get(type).push(fn);
+    },
+    removeEventListener() {}
+  };
+  const ctx = vm.createContext({
+    document: doc,
+    window: { addEventListener() {}, removeEventListener() {} },
+    navigator: { clipboard },
+    chrome: { i18n: { getMessage: id => (id === '3588112138426458264' ? 'コピー' : '') } },
+    location: { pathname: '/c/conv-copy-i18n' },
+    AbortController,
+    React: { createElement: () => null },
+    ReactDOM: { createRoot: () => ({ render() {}, unmount() {} }) },
+    HC: () => null,
+    __agyNativeAdapter: {
+      wrap: el => el,
+      finalResponseText: () => ({ finalText: 'Localized clean answer.', hasIntermediate: true }),
+      executionState: () => null,
+      capabilities: () => ({}),
+      setEnabled() {}, setStageUpdates() {}, setEfficientIO() {}, setContextLimit() {}, setSidebarProjectLimit() {},
+      dispose() {}
+    },
+    __agyInitialSettings: { enabled: true, stageUpdates: true },
+    MutationObserver: class { observe() {} disconnect() {} },
+    setInterval: () => 1, clearInterval() {}, setTimeout: () => 1, clearTimeout() {}
+  });
+  vm.runInContext(source, ctx);
+
+  // 1. Right-click on localized sidebar row triggers [data-testid="conversation-kebab"] even when aria-label is "更多选项"
+  let kebabClicks = 0;
+  let prevented = false;
+  const kebabBtn = {
+    getAttribute: attr => (attr === 'aria-label' ? '更多选项' : attr === 'aria-expanded' ? 'false' : null),
+    click: () => { kebabClicks++; }
+  };
+  const sidebarRow = {
+    querySelector: sel => {
+      if (sel.includes('a[href^="/c/"]')) return { getAttribute: () => '/c/conv-copy-i18n' };
+      if (sel.includes('conversation-kebab')) return kebabBtn;
+      return null;
+    }
+  };
+  const rowTarget = { closest: sel => (sel.includes('.agy-sidebar-row') ? sidebarRow : null) };
+  for (const fn of listeners.get('contextmenu') || []) {
+    fn({ target: rowTarget, preventDefault() { prevented = true; }, stopPropagation() {} });
+  }
+  assert.equal(kebabClicks, 1);
+  assert.equal(prevented, true);
+
+  // 2. Clicking localized Japanese toolbar Copy button (aria-label="コピー") still intercepts final answer
+  const jaCopyBtn = {
+    textContent: '',
+    getAttribute: attr => (attr === 'aria-label' ? 'コピー' : null),
+    closest: sel => (sel === '[data-testid="cascade-system-message-toolbar"] button' ? jaCopyBtn : null)
+  };
+  for (const fn of listeners.get('click') || []) fn({ target: jaCopyBtn });
+  await clipboard.writeText('Intermediate...\nLocalized clean answer.');
+  assert.deepEqual(copiedValues, ['Localized clean answer.']);
+
+  // 3. Clicking toolbar Copy button with content_copy icon text also intercepts in any locale without chrome.i18n
+  const iconCopyBtn = {
+    textContent: 'content_copy',
+    getAttribute: attr => (attr === 'aria-label' ? 'Sao chép' : null),
+    closest: sel => (sel === '[data-testid="cascade-system-message-toolbar"] button' ? iconCopyBtn : null)
+  };
+  for (const fn of listeners.get('click') || []) fn({ target: iconCopyBtn });
+  await clipboard.writeText('Intermediate...\nLocalized clean answer.');
+  assert.deepEqual(copiedValues, ['Localized clean answer.', 'Localized clean answer.']);
+
+  ctx.__agyPowertools.dispose();
 });
 
 
@@ -8742,6 +8880,17 @@ test('mountBetaAi scopes isTurnRunning to the current conversation so background
     execByConv['conv-idle'] = { conversationId: 'conv-bg', status: 2 };
     p.context.location.pathname = '/c/conv-idle';
     assert.equal(mountedArgs.isTurnRunning(), false, 'execution state from another conversation should be ignored');
+
+    // Running only a Side Question must not mark the main composer turn as running.
+    execByConv['conv-sq-only'] = {
+      conversationId: 'conv-sq-only',
+      status: 1,
+      notFullyIdle: true,
+      hasOnlySideQuestions: true,
+      activeSubagents: [{ id: 'sq-1', isSideQuestion: true }]
+    };
+    p.context.location.pathname = '/c/conv-sq-only';
+    assert.equal(mountedArgs.isTurnRunning(), false, 'side-question-only activity must not lock the main composer');
   } finally {
     p.context.__agyPowertools.dispose();
   }
@@ -8867,7 +9016,7 @@ test('Settings Advanced 6th category tab renders inline Beta tags, dropdowns, cu
     betaProviderSave: async payload => {
       rpcLog.push(['providerSave', payload]);
       const p = payload?.provider || payload;
-      const saved = { id: p.id || 'prov_test1', name: p.name, protocol: p.protocol, baseUrl: p.baseUrl, apiKey: p.apiKey, models: p.models || [] };
+      const saved = { id: p.id || 'prov_test1', name: p.name, protocol: p.protocol, baseUrl: p.baseUrl, apiKey: p.apiKey, models: p.models || [], ...(p.headers && Object.keys(p.headers).length ? { headers: p.headers } : {}) };
       savedProviders = [...savedProviders.filter(x => x.id !== saved.id), saved];
       return { ok: true, provider: saved, providers: savedProviders };
     },
@@ -8992,13 +9141,15 @@ test('Settings Advanced 6th category tab renders inline Beta tags, dropdowns, cu
   opts = { ...opts, language: 'zh-CN' };
   tree = renderTree(React.createElement(panels.Settings));
 
-  // 3. Turn ON betaThinkingTranslate -> sub-drawer uses uniform Select dropdowns
+  // 3. Shared top-level translation engine & target language (Issue #807); sub-drawers carry feature-specific options only
+  assert.ok(findById(tree, 'agy-setting-row-betaThinkingEngine'));
+  assert.ok(findById(tree, 'agy-setting-row-betaTranslateTargetLang'));
+  assert.ok(findById(tree, 'agy-beta-engine-select'));
+  assert.ok(findById(tree, 'agy-beta-target-lang-select'));
   findById(tree, 'agy-setting-betaThinkingTranslate').props.onCheckedChange(true);
   await new Promise(r => setImmediate(r));
   tree = renderTree(React.createElement(panels.Settings));
   assert.ok(findById(tree, 'agy-setting-row-betaThinkingOptions'));
-  assert.ok(findById(tree, 'agy-beta-engine-select'));
-  assert.ok(findById(tree, 'agy-beta-target-lang-select'));
   assert.ok(findById(tree, 'agy-beta-display-select'));
   assert.ok(findById(tree, 'agy-beta-trigger-select'));
   assert.match(collectText(findById(tree, 'agy-beta-target-lang-select')), /跟随界面语言/);
@@ -9008,14 +9159,15 @@ test('Settings Advanced 6th category tab renders inline Beta tags, dropdowns, cu
   assert.equal(opts.betaTranslateTargetLang, 'en');
   assert.match(collectText(findById(tree, 'agy-beta-target-lang-select')), /English/);
 
-  // Turn ON betaSidebarTitleTranslate -> shares the same target language selector and syncs updates
+  // Turn ON betaSidebarTitleTranslate -> no duplicate target-lang dropdown or empty bubble panel under non-AI engine
   findById(tree, 'agy-setting-betaSidebarTitleTranslate').props.onCheckedChange(true);
   await new Promise(r => setImmediate(r));
   tree = renderTree(React.createElement(panels.Settings));
   assert.ok(findById(tree, 'agy-beta-engine-select'));
-  assert.ok(findById(tree, 'agy-beta-title-target-lang-select'));
-  assert.match(collectText(findById(tree, 'agy-beta-title-target-lang-select')), /English/);
-  findById(tree, 'agy-beta-title-target-lang-select-').props.onClick();
+  assert.equal(findById(tree, 'agy-beta-title-target-lang-select'), null);
+  assert.equal(findById(tree, 'agy-beta-activity-target-lang-select'), null);
+  assert.equal(findById(tree, 'agy-setting-row-betaSidebarTitleOptions'), null);
+  findById(tree, 'agy-beta-target-lang-select-').props.onClick();
   await new Promise(r => setImmediate(r));
   tree = renderTree(React.createElement(panels.Settings));
   assert.equal(opts.betaTranslateTargetLang, '');
@@ -9024,6 +9176,7 @@ test('Settings Advanced 6th category tab renders inline Beta tags, dropdowns, cu
   const beforePromptEditor = opts;
   opts = { ...opts, betaThinkingEngine: 'ai', betaAiModel: 'provider::gpt-5-mini' };
   tree = renderTree(React.createElement(panels.Settings));
+  assert.ok(findById(tree, 'agy-setting-row-betaSidebarTitleOptions'));
   assert.equal(findById(tree, 'agy-beta-title-retitle-now').props.disabled, true);
   activeTitleConversation = 'active-title-id';
   findById(tree, 'agy-beta-title-prompt-input').props.onChange({ target: { value: 'Use an action verb' } });
@@ -9062,24 +9215,68 @@ test('Settings Advanced 6th category tab renders inline Beta tags, dropdowns, cu
   assert.ok(findById(tree, 'agy-provider-proto-gemini'));
   assert.equal(findById(tree, 'agy-provider-proto-ollama'), null);
   assert.equal(findById(tree, 'agy-provider-api-key').props.type, 'password');
+  assert.equal(findById(tree, 'agy-provider-api-key').props.maxLength, 8192);
   findById(tree, 'agy-provider-key-toggle').props.onClick();
   tree = renderTree(React.createElement(panels.Settings));
   assert.equal(findById(tree, 'agy-provider-api-key').props.type, 'text');
   findById(tree, 'agy-provider-name').props.onChange({ target: { value: 'My Relay' } });
   findById(tree, 'agy-provider-base-url').props.onChange({ target: { value: 'https://relay.example.com/v1' } });
   findById(tree, 'agy-provider-api-key').props.onChange({ target: { value: 'sk-relay-key' } });
+  const headersInput = findById(tree, 'agy-provider-headers');
+  assert.ok(headersInput);
+  assert.equal(headersInput.props.value, '');
+  headersInput.props.onChange({ target: { value: 'X-Tenant: acme\nX-Trace: trace-1' } });
   findById(tree, 'agy-provider-models').props.onChange({ target: { value: 'gpt-4o-mini, gpt-4.1-mini' } });
   tree = renderTree(React.createElement(panels.Settings));
   findById(tree, 'agy-provider-test-conn').props.onClick();
   await new Promise(r => setImmediate(r));
   tree = renderTree(React.createElement(panels.Settings));
   assert.match(collectText(findById(tree, 'agy-ai-provider-modal')), /88 ms/);
+  const testHeaders = rpcLog.filter(([op]) => op === 'test').at(-1)?.[1]?.headers;
+  assert.deepEqual({ ...testHeaders }, { 'x-tenant': 'acme', 'x-trace': 'trace-1' });
   const modalForm = findAll(findById(tree, 'agy-ai-provider-modal'), n => n.type === 'form')[0];
   assert.ok(modalForm);
   await modalForm.props.onSubmit({ preventDefault() {} });
   await new Promise(r => setImmediate(r));
   tree = renderTree(React.createElement(panels.Settings));
   assert.ok(findById(tree, 'agy-ai-provider-row-prov_test1'));
+  const savedHeaders = rpcLog.filter(([op]) => op === 'providerSave').at(-1)?.[1]?.headers;
+  assert.deepEqual({ ...savedHeaders }, { 'x-tenant': 'acme', 'x-trace': 'trace-1' });
+  findById(tree, 'agy-ai-provider-edit-prov_test1').props.onClick();
+  tree = renderTree(React.createElement(panels.Settings));
+  assert.ok(findById(tree, 'agy-provider-headers'));
+  findById(tree, 'agy-provider-headers').props.onChange({ target: { value: 'not-a-header' } });
+  tree = renderTree(React.createElement(panels.Settings));
+  const testsBeforeInvalid = rpcLog.filter(([op]) => op === 'test').length;
+  findById(tree, 'agy-provider-test-conn').props.onClick();
+  await new Promise(r => setImmediate(r));
+  tree = renderTree(React.createElement(panels.Settings));
+  assert.match(collectText(findById(tree, 'agy-provider-feedback')), /请求头格式无效/);
+  assert.equal(rpcLog.filter(([op]) => op === 'test').length, testsBeforeInvalid);
+  findById(tree, 'agy-provider-headers').props.onChange({ target: { value: 'X-Tenant: a\nx-tenant: b' } });
+  tree = renderTree(React.createElement(panels.Settings));
+  findById(tree, 'agy-provider-test-conn').props.onClick();
+  await new Promise(r => setImmediate(r));
+  tree = renderTree(React.createElement(panels.Settings));
+  assert.match(collectText(findById(tree, 'agy-provider-feedback')), /请求头格式无效/);
+  assert.equal(rpcLog.filter(([op]) => op === 'test').length, testsBeforeInvalid);
+  findById(tree, 'agy-provider-headers').props.onChange({ target: { value: '{"X-Tenant":"a","x-tenant":"b"}' } });
+  tree = renderTree(React.createElement(panels.Settings));
+  findById(tree, 'agy-provider-test-conn').props.onClick();
+  await new Promise(r => setImmediate(r));
+  tree = renderTree(React.createElement(panels.Settings));
+  assert.match(collectText(findById(tree, 'agy-provider-feedback')), /请求头格式无效/);
+  assert.equal(rpcLog.filter(([op]) => op === 'test').length, testsBeforeInvalid);
+  findById(tree, 'agy-provider-headers').props.onChange({ target: { value: '{"User-Agent": "opencode/1.0.0"}' } });
+  tree = renderTree(React.createElement(panels.Settings));
+  findById(tree, 'agy-provider-test-conn').props.onClick();
+  await new Promise(r => setImmediate(r));
+  tree = renderTree(React.createElement(panels.Settings));
+  const jsonTestHeaders = rpcLog.filter(([op]) => op === 'test').at(-1)?.[1]?.headers;
+  assert.deepEqual({ ...jsonTestHeaders }, { 'user-agent': 'opencode/1.0.0' });
+  assert.equal(rpcLog.filter(([op]) => op === 'test').length, testsBeforeInvalid + 1);
+  findById(tree, 'agy-provider-cancel').props.onClick();
+  tree = renderTree(React.createElement(panels.Settings));
 
   // 5. Zero middle dots anywhere in Advanced Settings tab
   assert.doesNotMatch(collectText(tree), /[\u00b7\u2022\u2027\u30fb]/);
@@ -19227,6 +19424,78 @@ test('PR #300: live quota stays scoped to window identity across pending RPCs, r
   assert.equal(env.account(), null);
   assert.equal(count('quota.observe'), observations);
   assert.equal(count('accounts.autoSwitchCandidate'), candidates);
+});
+
+test('refreshing live quota carries matching estimates while quota.observe is in flight and clears them on cycle rollover', async t => {
+  const p = page(true);
+  const options = { enabled: true, multiAccount: false };
+  const resetA = 1_800_000_000_000;
+  const resetB = resetA + 7 * 86_400_000;
+  let currentReset = resetA;
+  let env, pendingObserve;
+  const settle = () => new Promise(resolve => setImmediate(resolve));
+  p.context.__agyInitialSettings = options;
+  p.context.__agyPanels = value => { env = value; return { dispose() {} }; };
+  p.context.__agyNativeAdapter.capabilities = () => ({ email: 'u@example.com' });
+  p.context.__agyNativeAdapter.installPage = () => true;
+  p.context.__agyNativeAdapter.service = () => ({
+    retrieveUserQuotaSummary: async () => ({
+      response: {
+        groups: [{
+          displayName: 'Gemini',
+          buckets: [{ bucketId: 'gemini-weekly', window: 'weekly', remainingFraction: 0.55, resetTime: { seconds: Math.floor(currentReset / 1000), nanos: 0 } }]
+        }]
+      }
+    })
+  });
+  p.context.__agyPowertoolsHost = raw => {
+    const req = JSON.parse(raw);
+    const reply = data => p.context.__agyPowertoolsReceive(req.id, data);
+    if (req.method === 'quota.observe') {
+      pendingObserve = reply;
+      return;
+    }
+    queueMicrotask(() => reply(req.method.startsWith('settings.') ? options : {}));
+  };
+  vm.runInContext(source, p.context);
+  t.after(() => p.context.__agyPowertools.dispose());
+  await settle();
+
+  // First load populates estimates once quota.observe resolves
+  const firstRefresh = env.loadDashboard(true);
+  await settle();
+  assert.ok(pendingObserve);
+  const estA = [{ bucketId: 'gemini-weekly', resetTimeMs: resetA, cycleStartMs: resetA - 5 * 86_400_000, estimateUsd: 100 }];
+  pendingObserve({ estimates: estA });
+  pendingObserve = null;
+  await firstRefresh;
+  await settle();
+  assert.deepEqual(env.estimates(), estA);
+
+  // Subsequent refresh with the same resetTimeMs keeps matching estimates while quota.observe is still pending (no flicker!)
+  const secondRefresh = env.loadDashboard(true);
+  await settle();
+  assert.ok(pendingObserve, 'second refresh should trigger quota.observe');
+  assert.deepEqual(env.estimates(), estA, 'matching estimates must survive while quota.observe is in flight');
+  // A skipped quota.observe reply must not wipe live estimates either
+  pendingObserve({ estimates: [], skipped: true });
+  pendingObserve = null;
+  await secondRefresh;
+  await settle();
+  assert.deepEqual(env.estimates(), estA);
+
+  // Cycle rollover with a new resetTimeMs drops stale estimates immediately before the new observe resolves
+  currentReset = resetB;
+  const rolloverRefresh = env.loadDashboard(true);
+  await settle();
+  assert.ok(pendingObserve);
+  assert.deepEqual(env.estimates(), [], 'stale estimates from prior resetTimeMs must not carry over');
+  const estB = [{ bucketId: 'gemini-weekly', resetTimeMs: resetB, cycleStartMs: resetB - 7 * 86_400_000, estimateUsd: 120 }];
+  pendingObserve({ estimates: estB });
+  pendingObserve = null;
+  await rolloverRefresh;
+  await settle();
+  assert.deepEqual(env.estimates(), estB);
 });
 
 test('Overview renders the Codex row only with both options and keeps the collapsed Google badge independent', () => {

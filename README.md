@@ -8,12 +8,12 @@
     <a href="https://github.com/WhiteBr1ck/agy-powertools/releases"><img src="https://img.shields.io/github/v/release/WhiteBr1ck/agy-powertools?label=Release&color=2563eb" height="20" alt="Release" /></a>
     <a href="https://github.com/WhiteBr1ck/agy-powertools/actions/workflows/ci.yml"><img src="https://img.shields.io/github/actions/workflow/status/WhiteBr1ck/agy-powertools/ci.yml?label=CI" height="20" alt="CI" /></a>
     <a href="LICENSE"><img src="https://img.shields.io/github/license/WhiteBr1ck/agy-powertools?label=License&color=16a34a" height="20" alt="MIT License" /></a>
-    <img src="https://img.shields.io/badge/Antigravity-2.33--2.42%2B-0f172a" height="20" alt="Antigravity 2.33-2.42+" />
+    <img src="https://img.shields.io/badge/Antigravity-2.33--2.43%2B-0f172a" height="20" alt="Antigravity 2.33-2.43+" />
     <img src="https://img.shields.io/badge/Node.js-%3E%3D22.13-339933" height="20" alt="Node.js >= 22.13" />
     <img src="https://img.shields.io/badge/Platform-Windows%20%7C%20macOS%20%7C%20Linux%20%7C%20WSL2-475569" height="20" alt="Platform" />
   </p>
   <!-- plugin-badges:end -->
-  <p><strong>简体中文</strong> | <a href="docs/README_ZH_TW.md">繁體中文</a> | <a href="README_EN.md">English</a> | <a href="docs/README_FR.md">Français</a> | <a href="docs/README_JA.md">日本語</a> | <a href="docs/README_KO.md">한국어</a> | <a href="docs/README_DE.md">Deutsch</a> | <a href="docs/README_ES.md">Español</a> | <a href="docs/README_RU.md">Русский</a> | <a href="docs/README_VI.md">Tiếng Việt</a> | <a href="docs/README_PT_BR.md">Português (BR)</a> | <a href="docs/README_TR.md">Türkçe</a> | <a href="docs/README_TH.md">ไทย</a></p>
+  <p><strong>简体中文</strong> | <a href="docs/README_ZH_TW.md">繁體中文</a> | <a href="README_EN.md">English</a> | <a href="docs/README_FR.md">Français</a> | <a href="docs/README_JA.md">日本語</a> | <a href="docs/README_KO.md">한국어</a> | <a href="docs/README_DE.md">Deutsch</a> | <a href="docs/README_ES.md">Español</a> | <a href="docs/README_RU.md">Русский</a> | <a href="docs/README_VI.md">Tiếng Việt</a> | <a href="docs/README_PT_BR.md">Português (BR)</a> | <a href="docs/README_TR.md">Türkçe</a> | <a href="docs/README_TH.md">ไทย</a> | <a href="docs/README_AR.md">العربية</a></p>
   <p>
     <a href="#界面预览">界面预览</a> |
     <a href="#主要功能">主要功能</a> |
@@ -329,6 +329,57 @@ sh ./install.sh
 
 ## 更新日志
 
+### v2.21.0-beta.24
+
+**新功能**
+- **intent** 旁问（`/btw`）输入框支持意图预测，跟随「输入框意图预测」开关，按 `Tab` 采纳建议 (#793, PR #811)
+- **docs** 新增阿拉伯语使用指南 (#566, PR #809)
+
+**问题修复**
+- **translate** 修复思考结束后整段重新翻译的问题，已译好的段落会保留，只补翻缺少的部分 (#822)
+- **remote-control** 修复较长的远程控制会话不显示上下文、速度与用量的问题；特别长的会话仍可能不显示 (PR #810)
+- **quota** 修复未启用多账号且读不到账号邮箱时，不同账号的周限额记录互相影响的问题 (#814)
+
+### v2.21.0-beta.23
+
+**问题修复**
+- **compat** 适配 Antigravity 2.43.0 的设置项结构变更，修复升级后触发兼容保护导致插件无法加载的问题 (#817, #819, PR #812)
+- **i18n** 适配 Antigravity 2.42+ / 2.43.0 官方多语言界面下的侧栏分组样式同步、右键菜单、仅复制最终回答、会话状态读取及土耳其语耗时标签识别 (PR #821)
+- **subagents** 修复 macOS 下工作区位于软链接目录时外部子智能体相对路径图片校验误报的问题
+
+### v2.21.0-beta.22
+
+**新功能**
+- **subagents** 外部子智能体支持跨后端附带图片（覆盖 Native Codex、Claude Code、自定义供应商视觉模型及声明支持图片的伴生适配器），自动识别模型视觉能力并在纯文本模型或不支持的适配器上清晰提示
+- **subagents** 子智能体侧栏与全屏面板输入框支持选图、粘贴截图与拖拽图片续问（单张不超过 5 MB，单次最多 4 张），历史消息回显图片缩略图并支持点击查看大图
+
+<details>
+<summary>v2.21.0-beta.21 / v2.20.0</summary>
+
+### v2.21.0-beta.21
+
+**问题修复**
+- **overview** 修复刷新账号额度时概览页「本轮周限额内用量」短暂闪动、在当天统计与整周统计之间来回切换的问题
+- **quota** 自动修复此前受短暂 100% 异常波动影响而被错锁在周期中途的周限额记录，无需手动清理即可恢复完整本轮周统计并保留已有消耗曲线
+
+### v2.21.0-beta.20
+
+**新功能**
+- **cloud-sync** 云同步新增 S3 兼容对象存储后端（支持 Cloudflare R2、AWS S3、MinIO、Backblaze B2 等），可在设置面板切换 WebDAV 与 S3，访问密钥仅保存于系统钥匙串 (#383, PR #787, PR #788)
+- **providers** 自定义供应商支持配置自定义 HTTP 请求头（支持每行 `Name: value` 或 JSON 对象），覆盖模型列表、连通性测试、翻译、意图预测、提示词增强与外部子智能体，并自动防跨源泄漏与报错脱敏 (PR #798)
+- **plugins** 社区伴生扩展目录新增 Project Style（按项目自定义渐变色、图标与未读徽标，PR #791）与 Command Hang Guard（收紧后台命令通知超时防止长时间静默卡死，PR #808）
+
+**问题修复**
+- **settings** 将翻译分组的「目标语言」与「翻译引擎」统一提到顶部，移除三个子面板中的重复选择器，并在非 AI 引擎下隐藏空的新会话标题子面板 (#807)
+- **quota** 修复上游周限额重置时间轻微波动、短暂跳变 100% 或重置后长时间空闲导致的本轮周限额起始时间误算问题
+- **sidebar** 抑制已结束主会话与滞留子智能体的残留运行状态，修复侧栏流光与运行中徽标卡死的问题 (PR #792)
+- **sidebar** 启动后若侧栏稍晚挂载则自动重试应用「每个项目最多显示会话数」，修复重启后数量限制不生效的问题 (#800, PR #804)
+- **drafts** 输入框斜杠命令补全菜单和裸斜杠命令不再触发发送暂存，修复 2 分钟后误报「无法确认是否已发送」的问题 (#797, PR #803)
+- **providers** 将自定义供应商 API Key 长度上限从 512 提升至 8192 字符，跳过损坏条目时输出告警提示 (#801, PR #802)
+- **intent** 提高 Gemini 推理模型在输入框意图预测中的输出上限，修复思考消耗完额度导致返回空建议的问题 (#795, PR #796)
+- **companion** 伴生适配器额度支持在配置变更、窗口重新聚焦及任务完成后自动刷新 (PR #790)
+- **macos** 通过应用标识符识别改名或重打包的 Antigravity.app，不再仅按文件名匹配 (PR #786)
+
 ### v2.21.0-beta.19
 
 **问题修复**
@@ -355,9 +406,6 @@ sh ./install.sh
 
 **问题修复**
 - **models** 将旧版「Gemini 4 X」与新版「Gemini X」合并为同一模型统计、筛选与定价，避免概览、请求事件和价格表出现重复模型条目 (#771, PR #775)
-
-<details>
-<summary>v2.21.0-beta.16 / v2.20.0</summary>
 
 ### v2.21.0-beta.16
 

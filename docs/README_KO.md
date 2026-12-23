@@ -8,12 +8,12 @@
     <a href="https://github.com/WhiteBr1ck/agy-powertools/releases"><img src="https://img.shields.io/github/v/release/WhiteBr1ck/agy-powertools?label=Release&color=2563eb" height="20" alt="Release" /></a>
     <a href="https://github.com/WhiteBr1ck/agy-powertools/actions/workflows/ci.yml"><img src="https://img.shields.io/github/actions/workflow/status/WhiteBr1ck/agy-powertools/ci.yml?label=CI" height="20" alt="CI" /></a>
     <a href="../LICENSE"><img src="https://img.shields.io/github/license/WhiteBr1ck/agy-powertools?label=License&color=16a34a" height="20" alt="MIT License" /></a>
-    <img src="https://img.shields.io/badge/Antigravity-2.33--2.42%2B-0f172a" height="20" alt="Antigravity 2.33-2.42+" />
+    <img src="https://img.shields.io/badge/Antigravity-2.33--2.43%2B-0f172a" height="20" alt="Antigravity 2.33-2.43+" />
     <img src="https://img.shields.io/badge/Node.js-%3E%3D22.13-339933" height="20" alt="Node.js >= 22.13" />
     <img src="https://img.shields.io/badge/Platform-Windows%20%7C%20macOS%20%7C%20Linux%20%7C%20WSL2-475569" height="20" alt="Platform" />
   </p>
   <!-- plugin-badges:end -->
-  <p><a href="../README.md">简体中文</a> | <a href="README_ZH_TW.md">繁體中文</a> | <a href="../README_EN.md">English</a> | <a href="README_FR.md">Français</a> | <a href="README_JA.md">日本語</a> | <strong>한국어</strong> | <a href="README_DE.md">Deutsch</a> | <a href="README_ES.md">Español</a> | <a href="README_RU.md">Русский</a> | <a href="README_VI.md">Tiếng Việt</a> | <a href="README_PT_BR.md">Português (BR)</a> | <a href="README_TR.md">Türkçe</a> | <a href="README_TH.md">ไทย</a></p>
+  <p><a href="../README.md">简体中文</a> | <a href="README_ZH_TW.md">繁體中文</a> | <a href="../README_EN.md">English</a> | <a href="README_FR.md">Français</a> | <a href="README_JA.md">日本語</a> | <strong>한국어</strong> | <a href="README_DE.md">Deutsch</a> | <a href="README_ES.md">Español</a> | <a href="README_RU.md">Русский</a> | <a href="README_VI.md">Tiếng Việt</a> | <a href="README_PT_BR.md">Português (BR)</a> | <a href="README_TR.md">Türkçe</a> | <a href="README_TH.md">ไทย</a> | <a href="README_AR.md">العربية</a></p>
   <p>
     <a href="#스크린샷">스크린샷</a> |
     <a href="#주요-기능">주요 기능</a> |
@@ -327,6 +327,57 @@ sh ./install.sh
 
 ## 변경 이력
 
+### v2.21.0-beta.24
+
+**새 기능**
+- **intent** 사이드 질문(`/btw`) 입력창에서 의도 예측을 지원합니다. 기존 입력창 의도 예측 스위치를 따르며 `Tab` 으로 제안을 적용합니다 (#793, PR #811)
+- **docs** 아랍어 가이드 추가 (#566, PR #809)
+
+**버그 수정**
+- **translate** 사고가 끝난 뒤 블록 전체가 다시 번역되던 문제 수정. 번역된 단락은 유지하고 빠진 부분만 번역합니다 (#822)
+- **remote-control** 긴 Remote Control 대화에서 컨텍스트, 속도, 사용량이 표시되지 않던 문제 수정. 매우 긴 대화에서는 여전히 표시되지 않을 수 있습니다 (PR #810)
+- **quota** 다중 계정이 꺼져 있고 계정 이메일을 읽을 수 없을 때 서로 다른 계정의 주간 할당량 기록이 영향을 주던 문제 수정 (#814)
+
+### v2.21.0-beta.23
+
+**버그 수정**
+- **compat** Antigravity 2.43.0 의 설정 행 구조 변경에 대응해 업데이트 후 호환성 보호로 플러그인이 로드되지 않던 문제를 수정 (#817, #819, PR #812)
+- **i18n** Antigravity 2.42+ / 2.43.0 공식 다국어 UI 에서 사이드바 그룹 스타일 동기화, 우클릭 메뉴, 최종 답변만 복사, 실시간 세션 상태 감지 및 터키어 소요 시간 라벨 인식을 수정 (PR #821)
+- **subagents** macOS 에서 작업 영역이 심볼릭 링크 경로에 있을 때 외부 서브에이전트 상대 경로 이미지 검증이 오작동하던 문제를 수정
+
+### v2.21.0-beta.22
+
+**새 기능**
+- **subagents** 외부 서브에이전트의 모든 백엔드(Native Codex, Claude Code, 비전 지원 사용자 지정 공급자, 이미지 지원 동반 어댑터)에서 이미지 첨부를 지원하며 모델의 이미지 입력 지원 여부를 자동 판별해 미지원 시 명확히 안내
+- **subagents** 서브에이전트 사이드 패널 및 전체 화면 입력창에 이미지 선택, 스크린샷 붙여넣기, 드래그 앤 드롭 첨부(장당 5 MB 이하, 최대 4장)와 전송된 이미지 썸네일 및 클릭 확대 미리보기 추가
+
+<details>
+<summary>v2.21.0-beta.21 / v2.20.0</summary>
+
+### v2.21.0-beta.21
+
+**버그 수정**
+- **overview** 한도를 새로 고치는 동안 현재 주간 집계 구간을 유지해 개요 페이지가 오늘 사용량과 주간 사용량 사이에서 깜박이는 문제 수정
+- **quota** 이전의 일시적인 100% 튐 현상으로 주기 중간에 고정된 주간 한도 기록을 자동 복구하여 소모 기록을 잃지 않고 전체 주간 합계를 되살림
+
+### v2.21.0-beta.20
+
+**새 기능**
+- **cloud-sync** 클라우드 동기화에 S3 호환 객체 스토리지(Cloudflare R2, AWS S3, MinIO, Backblaze B2 등) 백엔드를 추가해 설정에서 WebDAV와 S3를 전환할 수 있으며 자격 증명은 시스템 키체인에만 저장 (#383, PR #787, PR #788)
+- **providers** 사용자 지정 AI 공급자별 커스텀 HTTP 요청 헤더(줄당 `Name: value` 또는 JSON 객체)를 지원해 모델 조회, 연결 테스트, 번역, 입력 예측, 프롬프트 개선, 외부 서브에이전트에 적용하고 교차 출처 리디렉션 제거 및 오류 마스킹 처리 (PR #798)
+- **plugins** 커뮤니티 동반 확장 목록에 Project Style(프로젝트별 색상, 아이콘, 읽지 않음 배지 설정, PR #791) 및 Command Hang Guard(백그라운드 명령 알림 시간 초과 제한, PR #808) 추가
+
+**버그 수정**
+- **settings** 번역 섹션 상단으로 대상 언어 선택기를 번역 엔진과 함께 통합하고 3개 하위 패널의 중복 선택기와 비 AI 엔진의 빈 패널을 제거 (#807)
+- **quota** 주간 한도 초기화 시각의 미세 변동, 일시적인 100% 튐, 초기화 후 유휴 구간으로 인해 주간 시작 시각이 잘못 계산되던 문제 수정
+- **sidebar** 완료된 대화와 잔류 서브에이전트의 실행 상태를 정리해 사이드바 실행 효과와 배지가 멈춰 남는 문제 수정 (PR #792)
+- **sidebar** 시작 시 사이드바가 늦게 마운트되면 프로젝트별 최대 표시 대화 수 제한을 다시 적용하도록 수정 (#800, PR #804)
+- **drafts** 슬래시 명령 자동완성 메뉴와 단독 슬래시 명령을 임시 전송 추적에서 제외해 미전송 오탐 경고를 방지 (#797, PR #803)
+- **providers** 사용자 지정 공급자 API 키 길이 제한을 512자에서 8192자로 늘리고 손상된 저장 항목을 건너뛸 때 경고를 기록 (#801, PR #802)
+- **intent** 입력 의도 예측에서 Gemini 추론 모델의 출력 토큰 한도를 높여 빈 제안이 반환되던 문제 수정 (#795, PR #796)
+- **companion** 설정 변경, 창 포커스 복귀, 워커 완료 시 동반 어댑터 한도를 자동으로 새로 고침 (PR #790)
+- **macos** 이름이 변경되었거나 재패키징된 Antigravity.app을 파일명 외에 앱 식별자로도 인식하도록 수정 (PR #786)
+
 ### v2.21.0-beta.19
 
 **버그 수정**
@@ -353,9 +404,6 @@ sh ./install.sh
 
 **버그 수정**
 - **models** 기존 "Gemini 4 X"와 현재 "Gemini X" 모델 이름을 하나로 통합하여 개요, 요청, 가격표 및 필터의 중복 표시를 해결 (#771, PR #775)
-
-<details>
-<summary>v2.21.0-beta.16 / v2.20.0</summary>
 
 ### v2.21.0-beta.16
 
